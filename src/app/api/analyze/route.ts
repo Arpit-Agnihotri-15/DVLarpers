@@ -101,7 +101,7 @@ export async function POST(req: Request) {
       return failure(401);
   }
   active++;
-  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(35000)]);
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(38000)]);
   try {
     return await Promise.race([
       processFile(req, signal).finally(() => active--),

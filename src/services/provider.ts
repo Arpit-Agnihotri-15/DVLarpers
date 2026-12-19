@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { scene, reading, describe } from "./lens";
 import { detect, read } from "./local";
 
@@ -19,7 +20,7 @@ const local: Provider = async (image, mode, signal) => {
 };
 const prompts = {
   scene:
-    "Describe the specific scene and identify up to eight visible objects, even outside standard object classes. Name colors and attributes in speech only if plainly visible. Never identify people or infer sensitive traits. Omit uncertain objects. Return JSON {items:[{name,hindi,x,y,width,height}],speech,hi,unclear}. name lowercase English and hindi Devanagari. Use normalized 0..1 box centers x,y from top left and normalized width,height. speech: two short English sentences about relative positions and relationships, left/center/right as seen by viewer. hi: equivalent Hindi. Never guess distances or safety or give navigation advice. Use boolean unclear and state uncertainty when unclear.",
+    "Describe this single photo for a blind reader. Report up to eight clearly visible objects, including objects outside standard categories. Use short, common English names and Hindi names in Devanagari. For each object supply box_2d: [ymin,xmin,ymax,xmax] as integers from 0 to 1000 measured from the top left. Give two concise sentences in English in speech and equivalent Hindi in hi, with visible colors and relative positions. Omit uncertain objects. Never identify people or infer sensitive traits. Never infer distances, safety or routes. Use unclear=true if uncertain.",
   text: "Return JSON {text,unclear}. Transcribe exactly in reading order, preserving digits, units, original language and line breaks. Use [unclear] for illegible parts. Never complete missing words. Empty string if nothing readable. unclear is boolean.",
 };
 const gemini: Provider = async (image, mode, signal) => {
@@ -32,7 +33,7 @@ const gemini: Provider = async (image, mode, signal) => {
       ":generateContent",
     {
       method: "POST",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(14000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(24000)]),
       headers: {
         "x-goog-api-key": process.env.GEMINI_API_KEY!,
         "content-type": "application/json",
@@ -78,19 +79,14 @@ const gemini: Provider = async (image, mode, signal) => {
                         properties: {
                           name: { type: "STRING" },
                           hindi: { type: "STRING" },
-                          x: { type: "NUMBER" },
-                          y: { type: "NUMBER" },
-                          width: { type: "NUMBER" },
-                          height: { type: "NUMBER" },
+                          box_2d: {
+                            type: "ARRAY",
+                            items: { type: "INTEGER" },
+                            minItems: 4,
+                            maxItems: 4,
+                          },
                         },
-                        required: [
-                          "name",
-                          "hindi",
-                          "x",
-                          "y",
-                          "width",
-                          "height",
-                        ],
+                        required: ["name", "hindi", "box_2d"],
                       },
                     },
                     speech: { type: "STRING" },
@@ -103,10 +99,44 @@ const gemini: Provider = async (image, mode, signal) => {
       }),
     },
   );
-  if (!response.ok) throw Error("provider unavailable");
-  return JSON.parse(
-    (await response.json()).candidates[0].content.parts[0].text,
+  if (!response.ok) throw new Error("http_" + response.status);
+  const body = await response.json();
+  const part = body.candidates?.[0]?.content?.parts?.find(
+    (v: { text?: string; thought?: boolean }) => v.text && !v.thought,
   );
+  if (!part) throw new Error("empty_response");
+  const raw = JSON.parse(part.text);
+  if (mode === "text") return raw;
+  const boxes = z
+    .array(
+      z.object({
+        name: z.string(),
+        hindi: z.string(),
+        box_2d: z.array(z.number().min(0).max(1000)).length(4),
+      }),
+    )
+    .max(10)
+    .parse(raw.items);
+  const items = boxes.flatMap(
+    ({ name, hindi, box_2d: [top, left, bottom, right] }) =>
+      bottom > top && right > left
+        ? [
+            {
+              name: name.toLowerCase(),
+              hindi,
+              x: (left + right) / 2000,
+              y: (top + bottom) / 2000,
+              width: (right - left) / 1000,
+              height: (bottom - top) / 1000,
+            },
+          ]
+        : [],
+  );
+  return {
+    ...raw,
+    items,
+    unclear: raw.unclear || items.length !== boxes.length,
+  };
 };
 export async function analyze(
   image: Buffer,
@@ -135,15 +165,23 @@ export async function analyze(
       };
     return { ...r, objects: r.items.map((i) => i.name) };
   }
+  let reason: string | undefined;
   if (cloud && process.env.GEMINI_API_KEY) {
     try {
       return { ...(await run(gemini)), mode, provider: "Gemini" };
-    } catch {
+    } catch (e) {
       signal.throwIfAborted();
+      reason =
+        e instanceof Error && /^http_[0-9]{3}$/.test(e.message)
+          ? e.message
+          : e instanceof Error && e.name === "TimeoutError"
+            ? "timeout"
+            : "invalid_response";
     }
   }
   return {
     ...(await run(local)),
+    reason,
     mode,
     provider: mode === "text" ? "Tesseract" : "YOLOX-S",
   };
