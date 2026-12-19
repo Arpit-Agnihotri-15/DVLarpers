@@ -85,7 +85,6 @@ export async function onDevice(
       out.rotate(angle);
       out.translate(-cw / 2, -ch / 2);
     }
-    if (height < 30) out.imageSmoothingQuality = "high";
     out.filter = "grayscale(1) contrast(1.15)" + (invert ? " invert(1)" : "");
     out.drawImage(c, left, top, width, height, 25, 25, cw - 50, ch - 50);
     signal.throwIfAborted();
