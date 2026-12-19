@@ -28,7 +28,7 @@
 
 **Team DVlarpers**
 
-Archit Shrivastava, Arpit Agnihotri, Neha Gupta, Sanskriti, Pandey
+Archit Shrivastava, Arpit Agnihotri, Neha Gupta, and Sanskriti Pandey
 
 Code Variant National Level Hackathon · CV-P03-035 · AI Visual Assistance & Emergency Support
 
