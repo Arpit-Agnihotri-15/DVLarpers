@@ -1,0 +1,92 @@
+import { z } from "zod";
+import sharp from "sharp";
+import { analyze } from "../../../services/provider";
+export const runtime = "nodejs";
+export const maxDuration = 45;
+const limit = 4_000_000;
+const failure = (status: number) =>
+  Response.json(
+    { error: status },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+let active = 0,
+  windowStart = 0,
+  count = 0;
+async function processFile(req: Request, signal: AbortSignal) {
+  let jpeg: Buffer, mode: "scene" | "text";
+  try {
+    const reader = req.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      signal.throwIfAborted();
+      const { value, done } = await reader.read();
+      if (done) break;
+      if ((size += value.length) > limit + 16384) {
+        await reader.cancel();
+        return failure(413);
+      }
+      chunks.push(value);
+    }
+    const form = await new Response(Buffer.concat(chunks), {
+      headers: { "Content-Type": req.headers.get("content-type")! },
+    }).formData();
+    const file = form.get("image");
+    mode = z.enum(["text", "scene"]).parse(form.get("mode"));
+    if (!(file instanceof File) || Array.from(form.keys()).length !== 2)
+      return failure(400);
+    if (file.size > limit) return failure(413);
+    const input = sharp(Buffer.from(await file.arrayBuffer()), {
+      limitInputPixels: 25000000,
+      failOn: "warning",
+    });
+    const meta = await input.metadata();
+    if (
+      !["jpeg", "png", "webp"].includes(meta.format) ||
+      file.type !== "image/" + meta.format ||
+      (meta.pages ?? 1) > 1
+    )
+      return failure(415);
+    jpeg = await input
+      .rotate()
+      .resize(1800, 1800, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+  } catch {
+    return failure(400);
+  }
+  return Response.json(await analyze(jpeg, mode, signal), {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+export async function POST(req: Request) {
+  const origin = req.headers.get("origin");
+  if (
+    req.headers.get("sec-fetch-site") === "cross-site" ||
+    (origin && URL.parse(origin)?.host !== req.headers.get("host"))
+  )
+    return failure(403);
+  if (!req.headers.get("content-type")?.startsWith("multipart/form-data;"))
+    return failure(415);
+  if (Number(req.headers.get("content-length")) > limit + 16384)
+    return failure(413);
+  if (Date.now() - windowStart > 60000) {
+    windowStart = Date.now();
+    count = 0;
+  }
+  if (++count > 40 || active >= 3) return failure(429);
+  active++;
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(35000)]);
+  try {
+    return await Promise.race([
+      processFile(req, signal).finally(() => active--),
+      new Promise<Response>((resolve) =>
+        signal.addEventListener("abort", () => resolve(failure(504)), {
+          once: true,
+        }),
+      ),
+    ]);
+  } catch {
+    return failure(503);
+  }
+}
