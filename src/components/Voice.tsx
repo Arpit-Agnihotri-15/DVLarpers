@@ -12,6 +12,7 @@ type Recognition = {
 };
 type Engine = new () => Recognition;
 export default function Voice({
+  compare,
   h,
   result,
   say,
@@ -19,6 +20,7 @@ export default function Voice({
   open,
 }: {
   h: boolean;
+  compare: Result | null;
   result: Result | null;
   say: (s: string, hi?: boolean) => void;
   stop: () => void;
@@ -90,6 +92,41 @@ export default function Voice({
     ask("");
     cancel();
     stop();
+    const command = q
+      .toLowerCase()
+      .replace(/^(open|show|go to)\s+/, "")
+      .replace(/[.!?।]+$/, "");
+    const routes: Record<string, Parameters<typeof open>[0]> = {
+      camera: "live",
+      "live detection": "live",
+      "read text": "text",
+      reader: "text",
+      document: "text",
+      pdf: "text",
+      "पाठ पढ़ें": "text",
+      "describe surroundings": "scene",
+      scene: "scene",
+      photo: "scene",
+      फ़ोटो: "scene",
+      tools: "tools",
+      "pocket tools": "tools",
+      "scan code": "tools",
+      उपकरण: "tools",
+      account: "account",
+      profile: "account",
+      खाता: "account",
+      "saved notes": "activity",
+      activity: "activity",
+      गतिविधि: "activity",
+      help: "guide",
+      सहायता: "guide",
+      settings: "settings",
+      home: "home",
+      setup: "setup",
+      privacy: "privacy",
+      discover: "discover",
+    };
+    if (Object.hasOwn(routes, command)) return open(routes[command]);
     if (/^(live|live detection|open camera|लाइव)$/i.test(q))
       return open("live");
     if (/^(home|होम)$/i.test(q)) return open("home");
@@ -106,6 +143,43 @@ export default function Voice({
       /around me|in front of me|describe (this|scene)|सामने|आसपास/i.test(q)
     )
       return open("scene");
+    if (/^(compare|what changed|तुलना)/i.test(q)) {
+      if (
+        compare?.mode !== "scene" ||
+        result?.mode !== "scene" ||
+        compare === result
+      )
+        return append({
+          question: q,
+          text: t(
+            "Choose Use for comparison on a scene, then scan another photo.",
+            "पहली फ़ोटो पर तुलना के लिए रखें चुनें और दूसरी फ़ोटो जाँचें।",
+          ),
+        });
+      const list = (r: typeof compare) =>
+        r.items.map((x) => (h ? x.hindi : x.name));
+      const first = list(compare),
+        second = list(result);
+      const changes = [...new Set([...first, ...second])]
+        .map((name) => {
+          const a = first.filter((x) => x === name).length,
+            b = second.filter((x) => x === name).length;
+          return a === b ? "" : name + " " + a + " → " + b;
+        })
+        .filter(Boolean);
+      return append({
+        question: q,
+        text: changes.length
+          ? t(
+              "Detected counts, first to second. ",
+              "पहली से दूसरी में दिखी गिनती। ",
+            ) + changes.join(", ")
+          : t(
+              "The detected counts match. Positions or missed objects may differ.",
+              "गिनती एक जैसी है। जगह या छूटी चीज़ें अलग हो सकती हैं।",
+            ),
+      });
+    }
     const turn = chat(q, result, h, history);
     if (turn) append(turn);
     else {
@@ -163,6 +237,9 @@ export default function Voice({
   const examples =
     result?.mode === "scene"
       ? [
+          ...(compare && compare !== result
+            ? [t("Compare photos", "तुलना करें")]
+            : []),
           t("Which objects are visible?", "कौन सी वस्तुएँ हैं?"),
           ...result.items
             .slice(0, 5)
@@ -175,6 +252,7 @@ export default function Voice({
       : result?.mode === "text"
         ? [
             t("Read again", "फिर से पढ़ें"),
+            t("Key points", "सार"),
             t("Which lines have numbers?", "किन पंक्तियों में अंक हैं?"),
           ]
         : [

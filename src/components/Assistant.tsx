@@ -1,7 +1,10 @@
 "use client";
 import { Information } from "./Information";
 import { Reader, Guide } from "./Reader";
-import { useState, useEffect, useRef } from "react";
+import { Offline } from "./Offline";
+import Coach from "./Coach";
+import { DocumentInput } from "./DocumentInput";
+import { useState, useEffect, useRef, useEffectEvent } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -92,6 +95,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     [notes, setNotes] = useState<Note[]>([]),
     [paused, pause] = useState(false);
   const last = useRef("");
+  const [compare, baseline] = useState<Result | null>(null);
   const owner = user?.id || "guest";
   const storageKey = "sj-memory-" + owner;
   function change(v: Options) {
@@ -99,11 +103,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     try {
       localStorage.setItem("sj-options-" + owner, JSON.stringify(v));
       if (o.storage !== v.storage) {
-        localStorage.removeItem(storageKey);
-        sessionStorage.removeItem(storageKey);
         (v.storage === "local" ? localStorage : sessionStorage).setItem(
           storageKey,
           JSON.stringify(notes),
+        );
+        (v.storage === "local" ? sessionStorage : localStorage).removeItem(
+          storageKey,
         );
       }
     } catch {
@@ -206,6 +211,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       last.current = "";
       interrupt();
       save(null);
+      baseline(null);
       name("Asha");
       local(true);
     }
@@ -337,7 +343,22 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       notify(t("Analysis canceled.", "जाँच रद्द हुई।"));
     }
   }
-  function go(s: Screen) {
+  const restore = useEffectEvent(() => {
+    const target = location.hash.slice(1) as Page;
+    go(
+      Object.hasOwn(pages, target) && target !== "logout" && target !== "sos"
+        ? target
+        : "home",
+      false,
+    );
+  });
+  useEffect(() => {
+    if (location.hash && !location.search.includes("auth=")) restore();
+    const route = () => restore();
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
+  function go(s: Screen, push = true) {
     interrupt();
     select(null);
     notify("");
@@ -349,11 +370,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       account("logout")
         .then(() => {
           profile(null);
-          show("home");
+          go("home");
         })
         .catch(() => notify(t("Sign out failed", "साइन आउट विफल")));
       return;
     }
+    if (push && location.hash !== "#" + s) history.pushState(null, "", "#" + s);
     show(s);
     if (o.prompt) say(title[s]);
     local(true);
@@ -415,6 +437,50 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     } catch {
       if (id === seq.current)
         notify(t("Could not edit the photo.", "फ़ोटो बदल नहीं सके।"));
+    }
+  }
+  async function documents(files: File[]) {
+    interrupt();
+    select(null);
+    local(true);
+    setGemini(false);
+    const id = seq.current,
+      controller = (request.current = new AbortController());
+    loading(true);
+    notify(t("Opening on device…", "पन्ने खोल रहे हैं…"));
+    const timeout = setTimeout(() => controller.abort(), 180000);
+    try {
+      const { extract } = await import("../services/document");
+      const data = await extract(files, controller.signal, (n) => {
+        if (seq.current === id) notify(t("Reading page ", "पन्ना पढ़ रहे हैं ") + n);
+      });
+      if (seq.current !== id) return;
+      const text = data.pages
+        .map(
+          (v, i) =>
+            (data.pages.length > 1 ? t("Page ", "पृष्ठ ") + (i + 1) + "\n" : "") +
+            (v || t("[unclear]", "[अस्पष्ट]")),
+        )
+        .join("\n\n");
+      save({
+        mode: "text",
+        text,
+        unclear: data.unclear,
+        provider: t("Document · Device", "दस्तावेज़ · डिवाइस"),
+      });
+      notify("");
+      say(text.slice(0, 500), /[\u0900-\u097f]/.test(text));
+    } catch {
+      if (seq.current === id)
+        notify(
+          t(
+            "Cannot read document. Use an unlocked PDF or images up to 10 pages, 25 MB and 60,000 characters.",
+            "दस्तावेज़ नहीं खुला। खुली PDF या फ़ोटो चुनें। सीमा 10 पन्ने, 25 MB और 60,000 वर्ण।",
+          ),
+        );
+    } finally {
+      clearTimeout(timeout);
+      if (seq.current === id) loading(false);
     }
   }
   async function analyze() {
@@ -537,6 +603,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
   const nav = { screen, h, go, user: user?.username, interrupt };
   const settings = {
     o,
+    read: (v: string) => play(v),
     set: change,
     h,
     rate,
@@ -704,6 +771,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               {result && (
                 <button
                   onClick={() => {
+                    history.pushState(null, "", "#" + result.mode);
                     show(result.mode);
                     notify("");
                   }}
@@ -732,7 +800,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             />
           </>
         ) : screen === "activity" ? (
-          <Memory {...{ notes, h, play }} set={remember} />
+          <Memory key={owner} {...{ notes, h, play }} set={remember} />
         ) : screen === "setup" ? (
           <PreferencesPanel {...settings} setup />
         ) : screen === "tools" ? (
@@ -769,6 +837,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             {screen === "settings" && (
               <>
                 <PreferencesPanel {...settings} setup={false} />
+                <Offline h={h} />
                 <div className="row">
                   <button onClick={() => go("activity")}>
                     {title.activity}
@@ -777,6 +846,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                   <button
                     onClick={() => {
                       save(null);
+                      baseline(null);
                       last.current = "";
                       name("Asha");
                       stop();
@@ -803,7 +873,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </section>
         ) : screen === "voice" ? (
           <section className="panel">
-            <Voice key={version} {...{ h, result, say, stop }} open={go} />
+            <Voice
+              compare={compare}
+              key={version}
+              {...{ h, result, say, stop }}
+              open={go}
+            />
           </section>
         ) : screen !== "scene" && screen !== "text" ? (
           <Hub {...nav} />
@@ -967,6 +1042,26 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                     {t("Copy text", "कॉपी करें")}
                   </button>
                 )}
+                {result.mode === "scene" && (
+                  <button
+                    aria-pressed={!!compare}
+                    onClick={() => {
+                      baseline(compare ? null : result);
+                      notify(
+                        compare
+                          ? t("Comparison cleared.", "तुलना हटी।")
+                          : t(
+                              "Scan another photo and ask Compare photos. Only detections stay in memory.",
+                              "दूसरी फ़ोटो जाँचें और तुलना करें पूछें। केवल पहचान याद रहती है।",
+                            ),
+                      );
+                    }}
+                  >
+                    {compare
+                      ? t("Clear comparison", "तुलना हटाएँ")
+                      : t("Use for comparison", "तुलना के लिए रखें")}
+                  </button>
+                )}
                 <button onClick={() => go(screen)}>
                   <RotateCw />
                   {t("Another photo", "नई फ़ोटो")}
@@ -977,6 +1072,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             <button
               onClick={() => {
                 save(null);
+                baseline(null);
                 go("home");
               }}
             >
@@ -1030,6 +1126,19 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 {t("Try sample", "नमूना आज़माएँ")}
               </button>
             </div>
+            {screen === "text" && (
+              <DocumentInput h={h} busy={busy} read={documents} />
+            )}
+            {!busy && !file && (
+              <Coach
+                key={version}
+                h={h}
+                front={o.front}
+                say={say}
+                stop={stop}
+                take={choose}
+              />
+            )}
             {url && (
               <Review
                 key={url}

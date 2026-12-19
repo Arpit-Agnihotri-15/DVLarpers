@@ -202,6 +202,38 @@ export function chat(
       );
     }
   }
+  if (result?.mode === "text") {
+    const lines = result.text.split("\n").filter((l) => l.trim());
+    const page = q.match(/^(?:read )?(?:page|पृष्ठ)\s*(\d+)/);
+    if (page) {
+      const part = result.text.split(/(?:^|\n)(?:Page|पृष्ठ) \d+\n/).slice(1)[
+        Number(page[1]) - 1
+      ];
+      return reply(part?.trim() || t("Page unavailable.", "पृष्ठ नहीं मिला।"));
+    }
+    const find = q.match(/^(?:find|search for|खोजें)\s+(.+)/);
+    if (find)
+      return reply(
+        lines
+          .filter((l) => l.toLowerCase().includes(find[1]))
+          .slice(0, 5)
+          .join("\n") || t("No matching text.", "पाठ नहीं मिला।"),
+      );
+    if (/^(summarize|summary|key points|सार)/.test(q)) {
+      const ranked = lines.filter((l) => !/^(Page|पृष्ठ) \d+$/.test(l));
+      const picks = ranked.filter(
+        (l, i) =>
+          i === 0 || /\d|date|warning|important|total|चेतावनी|कुल/i.test(l),
+      );
+      return reply(
+        t("Selected lines from the document. ", "दस्तावेज़ से चुनी हुई पंक्तियाँ। ") +
+          (picks.length > 1 ? picks : ranked)
+            .slice(0, 4)
+            .join("\n")
+            .slice(0, 850),
+      );
+    }
+  }
   if (result) {
     if (result.mode === "text" && /price|cost|expiry|कीमत|मूल्य|समाप्ति/.test(q)) {
       const exp = /expiry|समाप्ति/.test(q);

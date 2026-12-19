@@ -22,6 +22,7 @@ export const defaults = {
 };
 export type Options = typeof defaults;
 export default function Preferences({
+  read,
   h,
   o,
   set,
@@ -42,6 +43,7 @@ export default function Preferences({
   contact: string;
   name: (v: string) => void;
   setup: boolean;
+  read: (s: string) => void;
   done: () => void;
 }) {
   const [step, next] = useState(0),
@@ -91,6 +93,31 @@ export default function Preferences({
     "Your setup",
     "Camera and privacy",
   ];
+  const steps = h
+    ? [
+        "भाषा",
+        "दैनिक शॉर्टकट",
+        "दृश्य",
+        "नियंत्रण",
+        "आवाज़",
+        "डेमो संपर्क",
+        "आपकी पसंद",
+        "कैमरा और गोपनीयता",
+      ]
+    : titles;
+  const [category, choose] = useState(-1);
+  const [narrate, speak] = useState(false);
+  useEffect(() => {
+    if (setup && narrate)
+      read(
+        step +
+          1 +
+          " / 7. " +
+          steps[step] +
+          ". " +
+          t("Adjust your preferences or choose Next.", "पसंद चुनें या आगे दबाएँ।"),
+      );
+  }, [step, narrate, h]);
   const sections = [
     <div className="row">
       <button aria-pressed={!h} onClick={() => change(false, auto, rate)}>
@@ -271,6 +298,29 @@ export default function Preferences({
   ];
   return (
     <div className="preferencesGrid">
+      {setup ? (
+        <button aria-pressed={narrate} onClick={() => speak(!narrate)}>
+          {t("Speak setup steps", "चरण सुनें")}
+        </button>
+      ) : (
+        <label>
+          {t("Settings category", "सेटिंग्स श्रेणी")}
+          <select
+            value={category}
+            onChange={(e) => choose(Number(e.target.value))}
+          >
+            <option value={-1}>{t("All settings", "सभी सेटिंग्स")}</option>
+            {steps.map(
+              (title, i) =>
+                i !== 6 && (
+                  <option value={i} key={i}>
+                    {title}
+                  </option>
+                ),
+            )}
+          </select>
+        </label>
+      )}
       {setup && (
         <progress
           aria-label={t("Setup progress", "प्रगति")}
@@ -280,7 +330,9 @@ export default function Preferences({
       )}
       {sections.map(
         (node, i) =>
-          (setup ? step === i : i !== 6) && (
+          (setup
+            ? step === i
+            : i !== 6 && (category < 0 || i === category)) && (
             <section className="panel" key={i}>
               <h2 aria-live="polite">
                 {setup && i + 1 + " / 7 · "}

@@ -1,3 +1,4 @@
+import { download } from "../services/download";
 import { useState } from "react";
 import type { Item } from "../services/lens";
 export function Reader({
@@ -10,6 +11,8 @@ export function Reader({
   play: (s: string) => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
+  const [query, search] = useState(""),
+    [mark, bookmark] = useState<number | null>(null);
   const [index, set] = useState(0);
   const parts = text
     .split(/\n+|(?<=[.!?।])\s+/)
@@ -55,6 +58,40 @@ export function Reader({
       {!!parts.length && (
         <details>
           <summary>{t("Read in sections", "भागों में पढ़ें")}</summary>
+          <label>
+            {t("Find in document", "दस्तावेज़ में खोजें")}
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          {!!query.trim() && (
+            <div className="row">
+              {parts.map(
+                (v, i) =>
+                  v.toLowerCase().includes(query.toLowerCase()) && (
+                    <button key={i} onClick={() => set(i)}>
+                      {i + 1} · {v.slice(0, 40)}
+                    </button>
+                  ),
+              )}
+            </div>
+          )}
+          <div className="row">
+            <button onClick={() => bookmark(index)}>
+              {t("Mark this section", "भाग चिह्नित करें")}
+            </button>
+            {mark !== null && (
+              <button onClick={() => set(mark)}>
+                {t("Return to section ", "भाग पर जाएँ ")}
+                {mark + 1}
+              </button>
+            )}
+            <button onClick={() => download("sanjaya.txt", text)}>
+              {t("Download text", "पाठ डाउनलोड")}
+            </button>
+          </div>
           <p aria-live="polite">
             {index + 1} / {parts.length} · {parts[index]}
           </p>

@@ -52,3 +52,10 @@ await copyFile(
   "node_modules/tesseract.js/dist/worker.min.js",
   dir + "worker.min.js",
 );
+
+for (const file of [
+  "pdf.min.mjs",
+  "pdf.worker.min.mjs",
+  "pdf.renderer.min.mjs",
+])
+  await copyFile("node_modules/pdfjs-dist/build/" + file, dir + file);

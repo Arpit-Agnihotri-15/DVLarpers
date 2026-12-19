@@ -699,3 +699,31 @@ main .heading h1 {
     font-size: 0.93rem;
   }
 }
+
+.coach {
+  margin: 16px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.coach video {
+  width: 100%;
+  max-height: 42vh;
+  background: #092d22;
+  border-radius: 16px;
+}
+.coach input[type="checkbox"] {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  vertical-align: middle;
+  margin: 10px;
+  accent-color: #10483b;
+}
+.coach p:empty {
+  display: none;
+}
+.panel article {
+  border-top: 1px solid var(--border);
+  padding-block: 14px;
+}
