@@ -23,9 +23,13 @@ jobs:
         with:
           name: Android-build
           path: |
-            android/Sanjaya-unsigned.*
+            android/Sanjaya-unsigned.apk
             android/badging.txt
           if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Android-bundle
+          path: android/Sanjaya-unsigned.aab
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:

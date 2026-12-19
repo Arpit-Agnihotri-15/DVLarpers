@@ -4,8 +4,9 @@ adb install -r android/test.apk
 app=app.dvlarpers.sanjaya.mobile
 adb shell am start -W -n "$app/app.dvlarpers.sanjaya.MainActivity"
 check() {
-  for i in {1..8}; do
-    adb shell uiautomator dump /sdcard/s.xml >/dev/null
+  echo "Checking $1"
+  for i in {1..5}; do
+    adb shell uiautomator dump /sdcard/s.xml >/dev/null || continue
     adb exec-out cat /sdcard/s.xml > /tmp/ui.xml
     if grep -iq "$1" /tmp/ui.xml; then return 0; fi
     sleep 1

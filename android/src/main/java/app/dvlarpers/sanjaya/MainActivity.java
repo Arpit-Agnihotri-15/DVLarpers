@@ -41,7 +41,7 @@ public final class MainActivity extends ComponentActivity {
     private int mode,requested=-1;
     private volatile boolean snap;
     private String previous="",spoken="";
-    private long last;
+    private long last, lastTiming;
 
     private String tr(String en,String hindi){return hi?hindi:en;}
     private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
@@ -74,7 +74,7 @@ public final class MainActivity extends ComponentActivity {
         list.setPadding(dp(16),dp(8),dp(16),dp(22));root.addView(list);setContentView(root);
     }
     private void stop(){
-        generation++;snap=false;previous=spoken="";last=0;
+        generation++;snap=false;previous=spoken="";last=lastTiming=0;
         if(camera!=null)camera.unbindAll();
         if(voice!=null)voice.stop();
         if(preview!=null)preview.setVisibility(View.GONE);
@@ -107,7 +107,7 @@ public final class MainActivity extends ComponentActivity {
         list.addView(preview,-1,dp(190));preview.setVisibility(View.GONE);
         capture=button("",()->{if(mode==0){stop();output.setText(tr("Camera stopped","कैमरा बंद"));}else{snap=true;capture.setEnabled(false);}});
         capture.setVisibility(View.GONE);
-        timing=text("",14);
+        timing=text("",14);timing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         output=text(tr("Choose an input below.","नीचे विकल्प चुनें।"),20);
         output.setTextIsSelectable(true);
         button(tr("Start camera","कैमरा शुरू करें"),()->{
@@ -228,9 +228,17 @@ public final class MainActivity extends ComponentActivity {
             long elapsed=SystemClock.elapsedRealtime()-begin;
             runOnUiThread(()->{
                 if(id!=generation)return;
-                timing.setText(elapsed+" ms");
+                // Avoid continuous layout and accessibility events from frame stats.
+                if(m!=0||SystemClock.elapsedRealtime()-lastTiming>4000){
+                    timing.setText(elapsed+" ms");
+                    lastTiming=SystemClock.elapsedRealtime();
+                }
                 if(m==0){
-                    if(!value.equals(previous)){previous=value;return;}
+                    if(!value.equals(previous)){
+                        previous=value;
+                        if(!value.isEmpty()&&last==0)output.setText(tr("Checking the view…","जाँच जारी है…"));
+                        return;
+                    }
                 }else stop();
                 String s=value.isEmpty()?tr("No confident result. Try closer or improve the light.","पहचान स्पष्ट नहीं। पास से या बेहतर रोशनी में कोशिश करें।"):value;
                 if(!s.contentEquals(output.getText()))output.setText(s);
