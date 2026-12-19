@@ -9,3 +9,4 @@ playwright-report
 node_modules
 *.tsbuildinfo
 .git
+public/engines

@@ -18,3 +18,4 @@ coverage/
 *.webm
 *.mp4
 !docs/Sanjaya-demo.mp4
+public/engines/

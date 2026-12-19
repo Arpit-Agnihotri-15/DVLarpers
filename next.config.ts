@@ -2,18 +2,13 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  serverExternalPackages: [
-    "@tensorflow/tfjs",
-    "@tensorflow/tfjs-backend-wasm",
-    "@tensorflow-models/coco-ssd",
-    "tesseract.js",
-    "sharp",
-  ],
+  serverExternalPackages: ["onnxruntime-web", "tesseract.js", "sharp"],
   outputFileTracingIncludes: {
     "/api/analyze": [
-      "./models/**/*",
+      "./public/engines/*.onnx",
+      "./public/engines/*.gz",
       "./node_modules/tesseract.js*/**/*",
-      "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
+      "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.*",
     ],
   },
   async headers() {
@@ -27,6 +22,13 @@ const config: NextConfig = {
           },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "no-referrer" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" +
+              (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +
+              "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:",
+          },
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },

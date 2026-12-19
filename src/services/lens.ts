@@ -10,7 +10,7 @@ export const item = z.object({
 });
 export type Item = z.infer<typeof item>;
 export const scene = z.object({
-  items: z.array(item).max(5),
+  items: z.array(item).max(10),
   speech: z.string().max(650),
   hi: z.string().max(700),
   unclear: z.boolean(),
@@ -89,10 +89,32 @@ export function answer(q: string, r: Result | null, h: boolean) {
     ? "इस फ़ोटो से पता नहीं चलता। नई फ़ोटो लें।"
     : "I can’t tell from this photo. Please take a new one.";
   if (!r) return unknown;
+  if (/safe|walk|navigate|danger|distance|सुरक्षित|दूरी/.test(q)) return unknown;
   if (/repeat|again|दोहरा|फिर से/.test(q))
     return output(r, h || /hindi|हिंदी/.test(q));
-  if (r.mode === "text") return /read|पढ़/.test(q) ? output(r, h) : unknown;
-  if (/on (the )?table|मेज़? पर/.test(q)) {
+  if (r.mode === "text") {
+    if (/number|digit|quantity|अंक|संख्या/.test(q))
+      return (
+        r.text
+          .split("\n")
+          .filter((l) => /\p{N}/u.test(l))
+          .join("\n") || unknown
+      );
+    return /read|पढ़/.test(q) ? output(r, h) : unknown;
+  }
+  if (/^(how many|count|कितन)/.test(q)) {
+    const found = r.items.filter(
+      (i) =>
+        q
+          .split(/[^a-z]+/)
+          .some((word) => word === i.name || word === i.name + "s") ||
+        q.includes(i.hindi),
+    );
+    return found.length
+      ? (h ? "फ़ोटो में दिखे: " : "Visible in this photo: ") + found.length
+      : unknown;
+  }
+  if (/^(what|which).+on (the )?table|मेज़? पर क्या/.test(q)) {
     const names = aboveTable(r.items)
       .map((i) => (h ? i.hindi : i.name))
       .join(", ");
@@ -105,9 +127,11 @@ export function answer(q: string, r: Result | null, h: boolean) {
   if (/where|कहाँ|कहां/.test(q)) {
     const matches = r.items.filter(
       (i) =>
-        q.includes(i.name.toLowerCase()) ||
+        (" " + q.replace(/[^a-z0-9]+/g, " ") + " ").includes(
+          " " + i.name.toLowerCase() + " ",
+        ) ||
         q.includes(i.hindi) ||
-        (i.name === "dining table" && q.includes("table")),
+        (i.name === "dining table" && /\btable\b/.test(q)),
     );
     return matches.map((i) => position(i, h)).join(", ") || unknown;
   }

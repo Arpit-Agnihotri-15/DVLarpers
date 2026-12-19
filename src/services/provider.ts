@@ -1,100 +1,15 @@
 import { scene, reading, describe } from "./lens";
 import { detect, read } from "./local";
 
-const hindi: Record<string, string> = {
-  person: "व्यक्ति",
-  bicycle: "साइकिल",
-  car: "कार",
-  motorcycle: "मोटरसाइकिल",
-  airplane: "विमान",
-  bus: "बस",
-  train: "ट्रेन",
-  truck: "ट्रक",
-  boat: "नाव",
-  "traffic light": "ट्रैफ़िक लाइट",
-  "fire hydrant": "अग्निशमन नल",
-  "stop sign": "रुकने का संकेत",
-  "parking meter": "पार्किंग मीटर",
-  bench: "बेंच",
-  bird: "पक्षी",
-  cat: "बिल्ली",
-  dog: "कुत्ता",
-  horse: "घोड़ा",
-  sheep: "भेड़",
-  cow: "गाय",
-  elephant: "हाथी",
-  bear: "भालू",
-  zebra: "ज़ेब्रा",
-  giraffe: "जिराफ़",
-  backpack: "बैग",
-  umbrella: "छाता",
-  handbag: "हैंडबैग",
-  tie: "टाई",
-  suitcase: "सूटकेस",
-  frisbee: "फ्रिस्बी",
-  skis: "स्की",
-  snowboard: "स्नोबोर्ड",
-  "sports ball": "गेंद",
-  kite: "पतंग",
-  "baseball bat": "बल्ला",
-  "baseball glove": "दस्ताना",
-  skateboard: "स्केटबोर्ड",
-  surfboard: "सर्फ़बोर्ड",
-  "tennis racket": "रैकेट",
-  bottle: "बोतल",
-  "wine glass": "गिलास",
-  cup: "कप",
-  fork: "काँटा",
-  knife: "चाकू",
-  spoon: "चम्मच",
-  bowl: "कटोरा",
-  banana: "केला",
-  apple: "सेब",
-  sandwich: "सैंडविच",
-  orange: "संतरा",
-  broccoli: "ब्रोकली",
-  carrot: "गाजर",
-  "hot dog": "हॉट डॉग",
-  pizza: "पिज़्ज़ा",
-  donut: "डोनट",
-  cake: "केक",
-  chair: "कुर्सी",
-  couch: "सोफ़ा",
-  "potted plant": "पौधा",
-  bed: "बिस्तर",
-  "dining table": "मेज़",
-  toilet: "शौचालय",
-  tv: "टीवी",
-  laptop: "लैपटॉप",
-  mouse: "माउस",
-  remote: "रिमोट",
-  keyboard: "कीबोर्ड",
-  "cell phone": "फ़ोन",
-  microwave: "माइक्रोवेव",
-  oven: "ओवन",
-  toaster: "टोस्टर",
-  sink: "सिंक",
-  refrigerator: "फ़्रिज",
-  book: "किताब",
-  clock: "घड़ी",
-  vase: "फूलदान",
-  scissors: "कैंची",
-  "teddy bear": "खिलौना भालू",
-  "hair drier": "हेयर ड्रायर",
-  toothbrush: "टूथब्रश",
-};
 type Mode = "scene" | "text";
 type Provider = (
   image: Buffer,
   mode: Mode,
   signal: AbortSignal,
 ) => Promise<unknown>;
-const local: Provider = async (image, mode) => {
-  if (mode === "text") return read(image);
-  const items = (await detect(image)).map((i) => ({
-    ...i,
-    hindi: hindi[i.name] || i.name,
-  }));
+const local: Provider = async (image, mode, signal) => {
+  if (mode === "text") return read(image, signal);
+  const items = await detect(image, signal);
   return {
     items,
     speech: describe(items, false),
@@ -104,12 +19,12 @@ const local: Provider = async (image, mode) => {
 };
 const prompts = {
   scene:
-    "Identify up to five clearly visible everyday objects. Return JSON {items:[{name,hindi,x,y,width,height}],speech,hi,unclear}. name lowercase English and hindi Devanagari. Use normalized 0..1 box centers x,y from top left and normalized width,height. speech: two short English sentences about relative positions and relationships, left/center/right as seen by viewer. hi: equivalent Hindi. Never guess distances or safety or give navigation advice. Use boolean unclear and state uncertainty when unclear.",
+    "Describe the specific scene and identify up to eight visible objects, even outside standard object classes. Name colors and attributes in speech only if plainly visible. Never identify people or infer sensitive traits. Omit uncertain objects. Return JSON {items:[{name,hindi,x,y,width,height}],speech,hi,unclear}. name lowercase English and hindi Devanagari. Use normalized 0..1 box centers x,y from top left and normalized width,height. speech: two short English sentences about relative positions and relationships, left/center/right as seen by viewer. hi: equivalent Hindi. Never guess distances or safety or give navigation advice. Use boolean unclear and state uncertainty when unclear.",
   text: "Return JSON {text,unclear}. Transcribe exactly in reading order, preserving digits, units, original language and line breaks. Use [unclear] for illegible parts. Never complete missing words. Empty string if nothing readable. unclear is boolean.",
 };
 const gemini: Provider = async (image, mode, signal) => {
   const model = encodeURIComponent(
-    process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
   );
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -133,7 +48,7 @@ const gemini: Provider = async (image, mode, signal) => {
               },
               {
                 inlineData: {
-                  mimeType: "image/jpeg",
+                  mimeType: image[0] === 137 ? "image/png" : "image/jpeg",
                   data: image.toString("base64"),
                 },
               },
@@ -142,7 +57,48 @@ const gemini: Provider = async (image, mode, signal) => {
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0,
+          temperature: 0.1,
+          responseSchema:
+            mode === "text"
+              ? {
+                  type: "OBJECT",
+                  properties: {
+                    text: { type: "STRING" },
+                    unclear: { type: "BOOLEAN" },
+                  },
+                  required: ["text", "unclear"],
+                }
+              : {
+                  type: "OBJECT",
+                  properties: {
+                    items: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          name: { type: "STRING" },
+                          hindi: { type: "STRING" },
+                          x: { type: "NUMBER" },
+                          y: { type: "NUMBER" },
+                          width: { type: "NUMBER" },
+                          height: { type: "NUMBER" },
+                        },
+                        required: [
+                          "name",
+                          "hindi",
+                          "x",
+                          "y",
+                          "width",
+                          "height",
+                        ],
+                      },
+                    },
+                    speech: { type: "STRING" },
+                    hi: { type: "STRING" },
+                    unclear: { type: "BOOLEAN" },
+                  },
+                  required: ["items", "speech", "hi", "unclear"],
+                },
         },
       }),
     },
@@ -152,7 +108,12 @@ const gemini: Provider = async (image, mode, signal) => {
     (await response.json()).candidates[0].content.parts[0].text,
   );
 };
-export async function analyze(image: Buffer, mode: Mode, signal: AbortSignal) {
+export async function analyze(
+  image: Buffer,
+  mode: Mode,
+  signal: AbortSignal,
+  cloud = false,
+) {
   async function run(provider: Provider) {
     signal.throwIfAborted();
     const data = await provider(image, mode, signal);
@@ -174,7 +135,7 @@ export async function analyze(image: Buffer, mode: Mode, signal: AbortSignal) {
       };
     return { ...r, objects: r.items.map((i) => i.name) };
   }
-  if (process.env.GEMINI_API_KEY) {
+  if (cloud && process.env.GEMINI_API_KEY) {
     try {
       return { ...(await run(gemini)), mode, provider: "Gemini" };
     } catch {
@@ -184,6 +145,6 @@ export async function analyze(image: Buffer, mode: Mode, signal: AbortSignal) {
   return {
     ...(await run(local)),
     mode,
-    provider: mode === "text" ? "Tesseract" : "COCO-SSD",
+    provider: mode === "text" ? "Tesseract" : "YOLOX-S",
   };
 }

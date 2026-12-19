@@ -1,0 +1,185 @@
+import type { InferenceSession, Tensor } from "onnxruntime-web";
+type Box = {
+  name: string;
+  hindi: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  score: number;
+};
+const labels = () => Object.keys(hindi);
+function overlap(a: Box, b: Box) {
+  const w = Math.max(
+    0,
+    Math.min(a.width, b.width, (a.width + b.width) / 2 - Math.abs(a.x - b.x)),
+  );
+  const h = Math.max(
+    0,
+    Math.min(
+      a.height,
+      b.height,
+      (a.height + b.height) / 2 - Math.abs(a.y - b.y),
+    ),
+  );
+  return (w * h) / (a.width * a.height + b.width * b.height - w * h);
+}
+export async function infer(
+  session: InferenceSession,
+  TensorClass: typeof Tensor,
+  rgb: Uint8Array,
+  w: number,
+  h: number,
+  flip = false,
+) {
+  const data = new Float32Array(3 * 640 * 640).fill(114);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * 640 + x,
+        j = (y * w + (flip ? w - 1 - x : x)) * 3;
+      data[k] = rgb[j + 2];
+      data[k + 409600] = rgb[j + 1];
+      data[k + 819200] = rgb[j];
+    }
+  const result = await session.run({
+    [session.inputNames[0]]: new TensorClass("float32", data, [1, 3, 640, 640]),
+  });
+  const arr = result[session.outputNames[0]].data as Float32Array;
+  const boxes: Box[] = [],
+    names = labels();
+  let n = 0;
+  for (const stride of [8, 16, 32])
+    for (let iy = 0; iy < 640 / stride; iy++)
+      for (let ix = 0; ix < 640 / stride; ix++, n += 85) {
+        if (arr[n + 4] < 0.25) continue;
+        let best = 5;
+        for (let j = 6; j < 85; j++) if (arr[n + j] > arr[n + best]) best = j;
+        const score = arr[n + 4] * arr[n + best];
+        if (score < 0.27) continue;
+        const cx = (arr[n] + ix) * stride,
+          cy = (arr[n + 1] + iy) * stride;
+        const dx = (Math.exp(arr[n + 2]) * stride) / 2,
+          dy = (Math.exp(arr[n + 3]) * stride) / 2;
+        const l = Math.max(0, cx - dx),
+          r = Math.min(w, cx + dx),
+          t = Math.max(0, cy - dy),
+          b = Math.min(h, cy + dy);
+        if (r - l < 6 || b - t < 6) continue;
+        const name = names[best - 5],
+          x = (l + r) / 2 / w;
+        boxes.push({
+          name,
+          hindi: hindi[name],
+          score,
+          x: flip ? 1 - x : x,
+          y: (t + b) / 2 / h,
+          width: (r - l) / w,
+          height: (b - t) / h,
+        });
+      }
+  const kept: Box[] = [];
+  for (const box of boxes.sort((a, b) => b.score - a.score)) {
+    if (
+      !kept.some((a) => overlap(a, box) > (a.name === box.name ? 0.46 : 0.76))
+    )
+      kept.push(box);
+  }
+  return kept.slice(0, 40);
+}
+export function agree(a: Box[], b: Box[]) {
+  const items: Box[] = [];
+  const available = [...b];
+  for (const box of a) {
+    const idx = available.findIndex(
+      (other) => other.name === box.name && overlap(box, other) > 0.43,
+    );
+    if (idx < 0) continue;
+    const other = available.splice(idx, 1)[0],
+      score = (box.score + other.score) / 2;
+    if (score >= 0.48 && Math.min(other.score, box.score) > 0.33)
+      items.push({ ...box, score });
+  }
+  return items.slice(0, 10);
+}
+const hindi: Record<string, string> = {
+  person: "व्यक्ति",
+  bicycle: "साइकिल",
+  car: "कार",
+  motorcycle: "मोटरसाइकिल",
+  airplane: "विमान",
+  bus: "बस",
+  train: "ट्रेन",
+  truck: "ट्रक",
+  boat: "नाव",
+  "traffic light": "ट्रैफ़िक लाइट",
+  "fire hydrant": "अग्निशमन नल",
+  "stop sign": "रुकने का संकेत",
+  "parking meter": "पार्किंग मीटर",
+  bench: "बेंच",
+  bird: "पक्षी",
+  cat: "बिल्ली",
+  dog: "कुत्ता",
+  horse: "घोड़ा",
+  sheep: "भेड़",
+  cow: "गाय",
+  elephant: "हाथी",
+  bear: "भालू",
+  zebra: "ज़ेब्रा",
+  giraffe: "जिराफ़",
+  backpack: "बैग",
+  umbrella: "छाता",
+  handbag: "हैंडबैग",
+  tie: "टाई",
+  suitcase: "सूटकेस",
+  frisbee: "फ्रिस्बी",
+  skis: "स्की",
+  snowboard: "स्नोबोर्ड",
+  "sports ball": "गेंद",
+  kite: "पतंग",
+  "baseball bat": "बल्ला",
+  "baseball glove": "दस्ताना",
+  skateboard: "स्केटबोर्ड",
+  surfboard: "सर्फ़बोर्ड",
+  "tennis racket": "रैकेट",
+  bottle: "बोतल",
+  "wine glass": "गिलास",
+  cup: "कप",
+  fork: "काँटा",
+  knife: "चाकू",
+  spoon: "चम्मच",
+  bowl: "कटोरा",
+  banana: "केला",
+  apple: "सेब",
+  sandwich: "सैंडविच",
+  orange: "संतरा",
+  broccoli: "ब्रोकली",
+  carrot: "गाजर",
+  "hot dog": "हॉट डॉग",
+  pizza: "पिज़्ज़ा",
+  donut: "डोनट",
+  cake: "केक",
+  chair: "कुर्सी",
+  couch: "सोफ़ा",
+  "potted plant": "पौधा",
+  bed: "बिस्तर",
+  "dining table": "मेज़",
+  toilet: "शौचालय",
+  tv: "टीवी",
+  laptop: "लैपटॉप",
+  mouse: "माउस",
+  remote: "रिमोट",
+  keyboard: "कीबोर्ड",
+  "cell phone": "फ़ोन",
+  microwave: "माइक्रोवेव",
+  oven: "ओवन",
+  toaster: "टोस्टर",
+  sink: "सिंक",
+  refrigerator: "फ़्रिज",
+  book: "किताब",
+  clock: "घड़ी",
+  vase: "फूलदान",
+  scissors: "कैंची",
+  "teddy bear": "खिलौना भालू",
+  "hair drier": "हेयर ड्रायर",
+  toothbrush: "टूथब्रश",
+};

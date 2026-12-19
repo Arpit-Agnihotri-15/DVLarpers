@@ -1,6 +1,8 @@
 import { z } from "zod";
 import sharp from "sharp";
 import { analyze } from "../../../services/provider";
+import { cookies } from "next/headers";
+import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const maxDuration = 45;
 const limit = 4_000_000;
@@ -47,17 +49,28 @@ async function processFile(req: Request, signal: AbortSignal) {
       (meta.pages ?? 1) > 1
     )
       return failure(415);
-    jpeg = await input
+    const normalized = input
       .rotate()
-      .resize(1800, 1800, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 92 })
-      .toBuffer();
+      .resize(1800, 1800, { fit: "inside", withoutEnlargement: true });
+    jpeg = await (
+      mode === "text" && meta.format === "png"
+        ? normalized.png()
+        : normalized.jpeg({ quality: 95 })
+    ).toBuffer();
   } catch {
     return failure(400);
   }
-  return Response.json(await analyze(jpeg, mode, signal), {
-    headers: { "Cache-Control": "no-store" },
-  });
+  return Response.json(
+    await analyze(
+      jpeg,
+      mode,
+      signal,
+      req.headers.get("x-cloud-consent") === "gemini",
+    ),
+    {
+      headers: { "Cache-Control": "no-store" },
+    },
+  );
 }
 export async function POST(req: Request) {
   const origin = req.headers.get("origin");
@@ -75,6 +88,18 @@ export async function POST(req: Request) {
     count = 0;
   }
   if (++count > 40 || active >= 3) return failure(429);
+  if (req.headers.get("x-cloud-consent") === "gemini") {
+    const token = (await cookies()).get("sj-access")?.value;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+      key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!token || !url || !key) return failure(401);
+    const auth = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }).auth;
+    const { data, error } = await auth.getUser(token);
+    if (error || !data.user?.email?.endsWith("@accounts.sanjaya.invalid"))
+      return failure(401);
+  }
   active++;
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(35000)]);
   try {
