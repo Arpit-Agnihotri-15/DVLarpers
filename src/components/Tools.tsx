@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Camera, ScanBarcode, Palette, ZoomIn } from "lucide-react";
+import { Camera, ScanText, ScanBarcode, Palette, ZoomIn } from "lucide-react";
 export default function Tools({
   h,
   say,
@@ -16,10 +16,13 @@ export default function Tools({
     [busy, wait] = useState(false),
     [contrast, enhance] = useState(false);
   const photo = useRef<HTMLImageElement>(null),
-    run = useRef(0);
+    run = useRef(0),
+    job = useRef<AbortController | null>(null),
+    fileRef = useRef<File | null>(null);
   useEffect(
     () => () => {
       run.current++;
+      job.current?.abort();
       if (source) URL.revokeObjectURL(source);
     },
     [source],
@@ -113,34 +116,55 @@ export default function Tools({
         t(". Lighting can change the result.", "। रोशनी से परिणाम बदल सकता है।"),
     );
   }
-  async function scan() {
+  async function inspect(read: boolean) {
     const id = ++run.current;
+    job.current?.abort();
+    const task = (job.current = new AbortController());
     wait(true);
+    stop();
+    show(read ? t("Reading…", "पढ़ रहे हैं…") : t("Scanning…", "जाँच जारी है…"));
     try {
-      const { BrowserMultiFormatReader } = await import("@zxing/library");
-      const result =
-        await new BrowserMultiFormatReader().decodeFromImageElement(
-          photo.current!,
-        );
-      if (id === run.current)
-        output(
+      const image = photo.current!;
+      await image.decode();
+      task.signal.throwIfAborted();
+      let text: string;
+      if (read) {
+        const { onDevice } = await import("../services/private");
+        const r = await onDevice(fileRef.current!, "text", task.signal);
+        text =
+          r.mode === "text" && r.text
+            ? (r.unclear ? t("Check unclear words. ", "अस्पष्ट शब्द जाँचें। ") : "") +
+              r.text
+            : t(
+                "No readable text. Try a closer photo.",
+                "पाठ स्पष्ट नहीं है। पास से फ़ोटो लें।",
+              );
+      } else {
+        const { barcode } = await import("../services/barcode");
+        text =
           t("Code contents: ", "कोड में लिखा है: ") +
-            result.getText().slice(0, 1000),
-        );
+          (await barcode(image, task.signal)).slice(0, 1000);
+      }
+      if (id === run.current) output(text);
     } catch {
       if (id === run.current)
         output(
-          t(
-            "No readable code. Center it and avoid glare.",
-            "कोड नहीं मिला। चमक से बचाकर बीच में रखें।",
-          ),
+          read
+            ? t(
+                "Could not read this photo. Try again.",
+                "फ़ोटो पढ़ नहीं सके। फिर कोशिश करें।",
+              )
+            : t(
+                "No readable code. Center it and avoid glare.",
+                "कोड नहीं मिला। चमक से बचाकर बीच में रखें।",
+              ),
         );
     } finally {
       if (id === run.current) wait(false);
     }
   }
   return (
-    <section className="panel">
+    <section className="panel pocketPanel">
       <p>
         {t(
           "Inspect a photo on this device. Center the color or barcode before capturing. Links never open automatically.",
@@ -162,9 +186,25 @@ export default function Tools({
                 wait(false);
                 set(1);
                 const file = e.target.files?.[0];
-                if (file && file.size < 25000000)
+                run.current++;
+                job.current?.abort();
+                if (
+                  file &&
+                  file.size < 25000000 &&
+                  /^image\/(jpeg|png|webp)$/.test(file.type)
+                ) {
+                  fileRef.current = file;
                   url(URL.createObjectURL(file));
-                else show(t("Choose a smaller image.", "छोटी फ़ोटो चुनें।"));
+                } else {
+                  fileRef.current = null;
+                  url("");
+                  show(
+                    t(
+                      "Choose a JPEG, PNG or WebP under 25 MB.",
+                      "25 MB से छोटी JPEG, PNG या WebP चुनें।",
+                    ),
+                  );
+                }
                 e.target.value = "";
               }}
             />
@@ -173,6 +213,36 @@ export default function Tools({
       </div>
       {source && (
         <>
+          <div className="row actions">
+            <button disabled={busy} onClick={() => inspect(true)}>
+              <ScanText />
+              {t("Read text", "पाठ पढ़ें")}
+            </button>
+            <button disabled={busy} onClick={color}>
+              <Palette />
+              {t("Center color", "बीच का रंग")}
+            </button>
+            <button disabled={busy} onClick={() => inspect(false)}>
+              <ScanBarcode />
+              {t("Scan code", "कोड पढ़ें")}
+            </button>
+            <button aria-pressed={contrast} onClick={() => enhance(!contrast)}>
+              {t("High contrast", "अधिक कंट्रास्ट")}
+            </button>
+          </div>
+          {busy && (
+            <button
+              onClick={() => {
+                job.current?.abort();
+                run.current++;
+                wait(false);
+                show("");
+              }}
+            >
+              {t("Cancel", "रद्द करें")}
+            </button>
+          )}
+          <p role="status">{label}</p>
           <div className="inspection">
             <img
               ref={photo}
@@ -200,22 +270,9 @@ export default function Tools({
               onChange={(e) => set(Number(e.target.value))}
             />
           </label>
-          <div className="row">
-            <button onClick={color}>
-              <Palette />
-              {t("Center color", "बीच का रंग")}
-            </button>
-            <button disabled={busy} onClick={scan}>
-              <ScanBarcode />
-              {t("Scan code", "कोड पढ़ें")}
-            </button>
-            <button aria-pressed={contrast} onClick={() => enhance(!contrast)}>
-              {t("High contrast", "अधिक कंट्रास्ट")}
-            </button>
-          </div>
         </>
       )}
-      <p role="status">{label}</p>
+      {!source && <p role="status">{label}</p>}
     </section>
   );
 }

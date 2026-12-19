@@ -1,4 +1,5 @@
 "use client";
+import { Information } from "./Information";
 import { Reader, Guide } from "./Reader";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -63,6 +64,7 @@ async function prepare(file: File, reading: boolean, quality: number) {
   }
 }
 export default function Assistant({ cloud }: { cloud: boolean }) {
+  const [detailed, detail] = useState(false);
   const [pending, setPending] = useState(false);
   const [user, update] = useState<Profile | null>(null),
     [rate, speed] = useState(1),
@@ -169,8 +171,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     scene: t("Describe surroundings", "आसपास का वर्णन"),
     text: t("Read text", "पाठ पढ़ें"),
     settings: t("Settings", "सेटिंग्स"),
-    voice: t("Context Lens", "कॉन्टेक्स्ट लेंस"),
-    guide: t("Welcome to Sanjaya", "संजय में स्वागत है"),
+    voice: t("Ask Sanjaya", "संजय से पूछें"),
+    guide: t("Help and support", "सहायता केंद्र"),
   };
   const privacy = device
     ? t(
@@ -443,7 +445,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       let r: Result;
       if (device) {
         const { onDevice } = await import("../services/private");
-        r = await onDevice(file, screen as Mode, controller.signal);
+        r = await onDevice(file, screen as Mode, controller.signal, detailed);
         controller.signal.throwIfAborted();
       } else {
         if (gemini && !(await account("session"))) {
@@ -499,6 +501,17 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       if (seq.current === id) loading(false);
     }
   }
+  useEffect(() => {
+    if (!device || !file) return;
+    if (screen === "scene")
+      void import("../services/vision")
+        .then((v) => v.warm(detailed))
+        .catch(() => {});
+    if (screen === "text")
+      void import("../services/private")
+        .then((v) => v.warmText())
+        .catch(() => {});
+  }, [file, device, detailed, screen]);
   const speechToggle = (
     <button aria-pressed={auto} onClick={toggle}>
       {auto ? <Volume2 /> : <VolumeX />}
@@ -569,7 +582,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </button>
           <button className="profile" onClick={() => go("account")}>
             <UserRound />
-            {user ? "@" + user.username : t("Account", "खाता")}
+            <span>{user ? "@" + user.username : t("Account", "खाता")}</span>
           </button>
           <button onClick={() => go("settings")}>
             <Settings />
@@ -678,7 +691,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 <span>
                   {title.tools}
                   <small>
-                    {t("Zoom, colors and codes", "बड़ा करें, रंग या कोड पढ़ें")}
+                    {t(
+                      "Read text, scan codes and zoom",
+                      "पाठ और कोड पढ़ें, बड़ा करें",
+                    )}
                   </small>
                 </span>
                 <ChevronRight />
@@ -704,8 +720,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </>
         ) : screen === "live" ? (
           <>
-            {speechToggle}
             <Live
+              controls={speechToggle}
               key={version}
               h={h}
               say={say}
@@ -728,14 +744,21 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             preferences={{ lang: h ? "hi" : "en", rate, auto, options: o }}
           />
         ) : screen === "guide" || screen === "settings" ? (
-          <section className="panel">
+          <section
+            className={screen === "settings" ? "panel preferences" : "panel"}
+          >
             {screen === "guide" && (
               <button className="primary wide" onClick={() => go("home")}>
                 {t("Get started", "शुरू करें")}
                 <ChevronRight />
               </button>
             )}
-            {guide}
+            {screen === "guide" && (
+              <>
+                {guide}
+                <Information screen="guide" h={h} />
+              </>
+            )}
             {speechToggle}
             <p>
               {t(
@@ -746,25 +769,35 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             {screen === "settings" && (
               <>
                 <PreferencesPanel {...settings} setup={false} />
-                <button onClick={() => go("activity")}>{title.activity}</button>
-                <button onClick={() => go("privacy")}>{title.privacy}</button>
-                <button
-                  onClick={() => {
-                    save(null);
-                    last.current = "";
-                    name("Asha");
-                    stop();
-                    notify(t("Cleared.", "हटा दिया गया।"));
-                  }}
-                >
-                  {t("Clear last result and alias", "पिछला परिणाम और नाम हटाएँ")}
-                </button>
-                <button onClick={() => go("account")}>
-                  <UserRound />
-                  {user
-                    ? "@" + user.username
-                    : t("Create account or sign in", "खाता बनाएँ या साइन इन करें")}
-                </button>
+                <div className="row">
+                  <button onClick={() => go("activity")}>
+                    {title.activity}
+                  </button>
+                  <button onClick={() => go("privacy")}>{title.privacy}</button>
+                  <button
+                    onClick={() => {
+                      save(null);
+                      last.current = "";
+                      name("Asha");
+                      stop();
+                      notify(t("Cleared.", "हटा दिया गया।"));
+                    }}
+                  >
+                    {t(
+                      "Clear last result and alias",
+                      "पिछला परिणाम और नाम हटाएँ",
+                    )}
+                  </button>
+                  <button onClick={() => go("account")}>
+                    <UserRound />
+                    {user
+                      ? "@" + user.username
+                      : t(
+                          "Create account or sign in",
+                          "खाता बनाएँ या साइन इन करें",
+                        )}
+                  </button>
+                </div>
               </>
             )}
           </section>
@@ -1053,6 +1086,24 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 </button>
               )}
             </fieldset>
+            {screen === "scene" && device && (
+              <button
+                className="wide"
+                disabled={busy}
+                aria-pressed={detailed}
+                onClick={() => detail(!detailed)}
+              >
+                {detailed
+                  ? t(
+                      "Detailed scan on · larger model",
+                      "विस्तृत जाँच चालू · बड़ा मॉडल",
+                    )
+                  : t(
+                      "Use detailed scan for small objects",
+                      "छोटी वस्तुओं के लिए विस्तृत जाँच",
+                    )}
+              </button>
+            )}
             <p className="privacy">
               <ShieldCheck />
               {privacy}

@@ -1,6 +1,7 @@
 import { Mic, Send, Square } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
-import { answer, Result } from "../services/lens";
+import { chat, lookup, topic, type Turn } from "../services/chat";
+import type { Result } from "../services/lens";
 type Recognition = {
   lang: string;
   start: () => void;
@@ -27,31 +28,95 @@ export default function Voice({
   const [question, ask] = useState(""),
     [reply, set] = useState(""),
     [listening, listen] = useState(false);
+  const [history, save] = useState<Turn[]>([]),
+    [pending, suggest] = useState(""),
+    [busy, working] = useState(false);
+  const lookupJob = useRef<AbortController | null>(null);
+  function cancel() {
+    lookupJob.current?.abort();
+    lookupJob.current = null;
+    working(false);
+    suggest("");
+    set("");
+  }
+  function append(turn: Turn) {
+    save((v) => [...v.slice(-11), turn]);
+    set(turn.text);
+    say(turn.text, /[\u0900-\u097f]/.test(turn.text));
+  }
+  async function search() {
+    const job = (lookupJob.current = new AbortController());
+    working(true);
+    stop();
+    try {
+      const next = await lookup(
+        pending,
+        AbortSignal.any([job.signal, AbortSignal.timeout(8500)]),
+      );
+      if (!job.signal.aborted) {
+        append(next);
+        suggest("");
+      }
+    } catch {
+      if (!job.signal.aborted)
+        set(
+          t(
+            "No clear article found. Check your connection or try a more specific topic.",
+            "स्पष्ट लेख नहीं मिला। कनेक्शन जाँचें या विषय बदलें।",
+          ),
+        );
+    } finally {
+      if (lookupJob.current === job) working(false);
+    }
+  }
   const rec = useRef<Recognition | null>(null);
   useEffect(
     () => () => {
+      lookupJob.current?.abort();
       const r = rec.current;
       rec.current = null;
       r?.abort();
     },
     [],
   );
+  useEffect(() => {
+    document
+      .querySelector(".thread article:last-child")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [history]);
   function respond(q: string) {
     if (!q.trim()) return;
-    ask(q);
-    if (/^(live|open camera|लाइव)/i.test(q)) return open("live");
-    if (/^(home|होम)/i.test(q)) return open("home");
+    q = q.trim();
+    ask("");
+    cancel();
+    stop();
+    if (/^(live|live detection|open camera|लाइव)$/i.test(q))
+      return open("live");
+    if (/^(home|होम)$/i.test(q)) return open("home");
     if (/^(settings|सेटिंग)/i.test(q)) return open("settings");
     if (/^(discover|खोजें)/i.test(q)) return open("discover");
-    if (/^(sos|मदद)/i.test(q)) return open("sos");
-    if (/^(stop|रुको)/i.test(q)) return stop();
-    if (reply && /^repeat$|^दोहराएँ$/i.test(q)) return say(reply, h);
-    if (/read (this|text|a\b|the)|लेबल पढ़|पाठ पढ़/i.test(q)) return open("text");
-    if (result?.mode !== "scene" && /around|front|describe|सामने|आसपास/i.test(q))
+    if (/^(sos|मदद)$/i.test(q)) return open("sos");
+    if (/^(stop|रुको)$/i.test(q)) return stop();
+    if (history.length && /^(repeat|दोहराएँ)$/i.test(q))
+      return say(history.at(-1)!.text, h);
+    if (/^(read (this|text|a\b|the)|यह लेबल पढ़|पाठ पढ़)/i.test(q))
+      return open("text");
+    if (
+      result?.mode !== "scene" &&
+      /around me|in front of me|describe (this|scene)|सामने|आसपास/i.test(q)
+    )
       return open("scene");
-    const s = answer(q, result, h);
-    set(s);
-    say(s, /[\u0900-\u097f]/.test(s));
+    const turn = chat(q, result, h, history);
+    if (turn) append(turn);
+    else {
+      suggest(q);
+      set(
+        t(
+          "I don’t have a local answer. You can look up the topic below.",
+          "स्थानीय उत्तर नहीं मिला। विषय नीचे खोज सकते हैं।",
+        ),
+      );
+    }
   }
   function start() {
     stop();
@@ -118,26 +183,75 @@ export default function Voice({
           ];
   return (
     <div className="voice">
-      <h2>{t("Ask Sanjaya", "संजय से पूछें")}</h2>
       <p>
         {t(
-          "Questions use only the last photo. Take another if you move. Your browser may send microphone audio to its speech service.",
-          "सवाल केवल पिछली फ़ोटो पर आधारित हैं। जगह बदलने पर नई फ़ोटो लें। ब्राउज़र आवाज़ अपनी वाणी सेवा को भेज सकता है।",
+          "Ask about your last scan, calculations, units or a new topic. Microphone audio may go to your browser’s speech service. Chat clears when you leave.",
+          "पिछली जाँच, गणना, इकाई या नए विषय पर सवाल पूछें। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। बाहर जाने पर बातचीत मिटती है।",
         )}
       </p>
-      <button className="primary" onClick={start}>
-        {listening ? (
-          <>
-            <Square />
-            {t("Stop listening", "सुनना रोकें")}
-          </>
-        ) : (
-          <>
-            <Mic />
-            {t("Use microphone", "माइक इस्तेमाल करें")}
-          </>
+      {history.length > 0 && (
+        <div
+          className="thread"
+          role="log"
+          aria-label={t("Conversation", "बातचीत")}
+        >
+          {history.map((turn, i) => (
+            <article key={i}>
+              <p>{turn.question}</p>
+              <div className={i === history.length - 1 ? "answer" : "past"}>
+                {turn.text}
+                {turn.link && (
+                  <small>
+                    <a target="_blank" rel="noreferrer" href={turn.link}>
+                      Wikipedia · {turn.title}
+                    </a>{" "}
+                    ·{" "}
+                    <a
+                      href="https://creativecommons.org/licenses/by-sa/4.0/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      CC BY-SA
+                    </a>
+                  </small>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <button className="primary" onClick={start}>
+          {listening ? (
+            <>
+              <Square />
+              {t("Stop listening", "सुनना रोकें")}
+            </>
+          ) : (
+            <>
+              <Mic />
+              {t("Use microphone", "माइक इस्तेमाल करें")}
+            </>
+          )}
+        </button>
+        {history.at(-1)?.more && (
+          <button onClick={() => respond(t("Tell me more", "और बताओ"))}>
+            {t("Tell me more", "और बताओ")}
+          </button>
         )}
-      </button>
+        {(history.length > 0 || pending) && (
+          <button
+            onClick={() => {
+              cancel();
+              stop();
+              save([]);
+              ask("");
+            }}
+          >
+            {t("Clear chat", "बातचीत मिटाएँ")}
+          </button>
+        )}
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -157,9 +271,44 @@ export default function Voice({
           {t("Ask", "पूछें")}
         </button>
       </form>
-      <div role="status">{reply && <p className="answer">{reply}</p>}</div>
+      <div role="status">
+        {busy
+          ? t("Searching…", "खोज जारी है…")
+          : reply !== history.at(-1)?.text
+            ? reply
+            : null}
+      </div>
+      {pending && (
+        <section className="lookup">
+          <p>
+            {t(
+              "Only this topic will be sent to Wikipedia. Leave out personal information.",
+              "केवल यह विषय विकिपीडिया को भेजा जाएगा। निजी जानकारी हटाएँ।",
+            )}
+          </p>
+          <strong>{topic(pending)}</strong>
+          <div className="row">
+            <button disabled={busy || !topic(pending)} onClick={search}>
+              {t("Search Wikipedia", "विकिपीडिया खोजें")}
+            </button>
+            <button
+              onClick={() => {
+                ask(pending);
+                cancel();
+              }}
+            >
+              {t("Edit question", "सवाल बदलें")}
+            </button>
+          </div>
+        </section>
+      )}
+      <h3>{t("Try asking", "उदाहरण")}</h3>
       <div className="row">
-        {examples.map((q, i) => (
+        {[
+          ...examples,
+          t("15% of 240", "15% of 240"),
+          t("What is photosynthesis?", "प्रकाश संश्लेषण क्या है?"),
+        ].map((q, i) => (
           <button key={i} onClick={() => respond(q)}>
             {q}
           </button>

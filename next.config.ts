@@ -14,6 +14,15 @@ const config: NextConfig = {
   async headers() {
     return [
       {
+        source: "/engines/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           {
@@ -27,7 +36,7 @@ const config: NextConfig = {
             value:
               "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" +
               (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +
-              "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:",
+              "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data: https://en.wikipedia.org https://hi.wikipedia.org",
           },
           { key: "X-Frame-Options", value: "DENY" },
         ],

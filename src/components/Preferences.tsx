@@ -270,7 +270,7 @@ export default function Preferences({
     </>,
   ];
   return (
-    <div>
+    <div className="preferencesGrid">
       {setup && (
         <progress
           aria-label={t("Setup progress", "प्रगति")}

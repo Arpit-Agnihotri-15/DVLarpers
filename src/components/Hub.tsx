@@ -1,3 +1,4 @@
+import { Information } from "./Information";
 import { useRef } from "react";
 import {
   Menu,
@@ -143,8 +144,14 @@ export function Hub({ screen, h, go, user }: Props) {
     return (
       <section className="panel">
         <p>{details[screen as keyof typeof details]}</p>
+        <Information screen={screen} h={h} />
         {screen === "contact" ? (
-          <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/issues/new">
+          <a
+            className="issueLink"
+            target="_blank"
+            rel="noreferrer"
+            href="https://github.com/Arpit-Agnihotri-15/DVLarpers/issues/new"
+          >
             {t("Open public issue form", "समस्या लिखें")}
           </a>
         ) : (
