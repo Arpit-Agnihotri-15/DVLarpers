@@ -301,7 +301,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
   return (
     <>
       {!ready && (
-        <div className="splash">
+        <div className="splash" aria-hidden="true">
           <img src="/mark.svg" alt="" />
           <strong>SANJAYA</strong>See More. Understand Better. Live
           Independently.
@@ -350,7 +350,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           )}
           <h1 id="title">{title[screen]}</h1>
           {home && (
-            <button className="glass" onClick={toggle}>
+            <button className="glass" aria-pressed={auto} onClick={toggle}>
               {auto ? <Volume2 /> : <VolumeX />}
               {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
             </button>
@@ -585,7 +585,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </section>
         )}
         <div role="status" className="status">
-          {[status,voiceError].filter(Boolean).join(' ')}
+          {[status, voiceError].filter(Boolean).join(" ")}
         </div>
       </main>
       <footer>

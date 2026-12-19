@@ -195,3 +195,58 @@ test("axe, mobile, keyboard and 200 percent reflow", async ({ page: p }) => {
     ).toEqual([]);
   }
 });
+
+test("camera file control, consent boundary, unavailable Hindi voice and persisted preferences", async ({
+  page: p,
+}) => {
+  const requests: string[] = [];
+  p.on("request", (r) => {
+    if (r.url().includes("/api/analyze")) requests.push(r.url());
+  });
+  await p.addInitScript(() => {
+    speechSynthesis.getVoices = () => [
+      { lang: "en-US" } as SpeechSynthesisVoice,
+    ];
+  });
+  await open(p);
+  await p.locator(".scene").click();
+  const camera = p.getByLabel("Camera");
+  await expect(camera).toHaveAttribute("capture", "environment");
+  await camera.setInputFiles("public/scene.jpg");
+  await expect(button(p, "Analyze photo")).toBeEnabled();
+  expect(requests).toHaveLength(0);
+  await button(p, "हिन्दी").click();
+  await button(p, "फ़ोटो जाँचें").click();
+  await expect(p.getByText(/हिंदी आवाज़ उपलब्ध नहीं/)).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await button(p, "होम").click();
+  await button(p, "आवाज़ चालू").click();
+  await p.reload();
+  await expect(button(p, "आवाज़ बंद")).toBeVisible();
+});
+test("unclear transcription and missing speech API expose text and recovery", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() =>
+    Object.defineProperty(window, "speechSynthesis", { value: undefined }),
+  );
+  await open(p);
+  await p.route("**/api/analyze", (r) =>
+    r.fulfill({
+      json: {
+        unclear: true,
+        mode: "text",
+        text: "[unclear] ml",
+        provider: "Test fixture",
+      },
+    }),
+  );
+  await p.locator(".text").click();
+  await sample(p);
+  await expect(p.locator(".result")).toHaveText("[unclear] ml");
+  await expect(p.getByText(/Some details are unclear/)).toBeVisible();
+  await button(p, "Play again").click();
+  await expect(p.getByText(/Speech unavailable/)).toBeVisible();
+  await button(p, "Another photo").click();
+  await expect(button(p, "Analyze photo")).toBeDisabled();
+});

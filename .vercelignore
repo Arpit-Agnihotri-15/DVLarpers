@@ -1,0 +1,11 @@
+tmp
+models
+*.webm
+*.mp4
+test-results
+playwright-report
+.env*
+.next
+node_modules
+*.tsbuildinfo
+.git

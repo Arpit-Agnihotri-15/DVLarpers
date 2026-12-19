@@ -46,23 +46,24 @@ export function describe(items: Item[], h: boolean) {
     return h
       ? "फ़ोटो स्पष्ट नहीं है। फिर से कोशिश करें।"
       : "I can’t identify any objects clearly. Try another photo.";
+  const topItems = aboveTable(items);
   const list = items
+    .filter((i) => !topItems.includes(i))
     .slice()
     .sort((a, b) => a.x - b.x)
-    .map((i) => position(i, h))
-    .join(", ");
-  const top = aboveTable(items)
-    .map((i) => (h ? i.hindi : i.name))
-    .join(", ");
+    .map((i) => position(i, h));
+  const join = (values: string[]) =>
+    new Intl.ListFormat(h ? "hi" : "en").format(values);
+  const top = join(topItems.map((i) => (h ? i.hindi : i.name)));
   const first = h
-    ? "फ़ोटो में " + list + " दिख रहे हैं।"
-    : "In this photo I see " + list + ".";
+    ? "फ़ोटो में " + join(list) + "।"
+    : "In this photo: " + join(list) + ".";
   if (top)
     return (
       first +
       (h
         ? " मेज़ के ऊपर शायद " + top + " है।"
-        : " Above the table I can make out what may be a " + top + ".")
+        : " Possibly above the table: " + top + ".")
     );
   const left = items.find((i) => i.x < items[0].x - 0.2) || items[0];
   const right = items.find((i) => i.x > left.x + 0.2);
@@ -98,7 +99,7 @@ export function answer(q: string, r: Result | null, h: boolean) {
     return names
       ? h
         ? "मेज़ के ऊपर शायद " + names + " है।"
-        : "Possibly above the table: " + names + ". I can’t confirm contact."
+        : "I see " + names + " above the table, but can’t confirm contact."
       : unknown;
   }
   if (/where|कहाँ|कहां/.test(q)) {

@@ -39,12 +39,12 @@ export default function Voice({
   function respond(q: string) {
     if (!q.trim()) return;
     ask(q);
-    if (/read (this|text|a|the)|लेबल पढ़|पाठ पढ़/i.test(q)) return open("text");
-    if (!result && /around|front|describe|सामने|आसपास/i.test(q))
+    if (/read (this|text|a\b|the)|लेबल पढ़|पाठ पढ़/i.test(q)) return open("text");
+    if (result?.mode !== "scene" && /around|front|describe|सामने|आसपास/i.test(q))
       return open("scene");
     const s = answer(q, result, h);
     set(s);
-    say(s, /hindi|हिंदी/i.test(q) || h);
+    say(s, /[\u0900-\u097f]/.test(s));
   }
   function start() {
     stop();
