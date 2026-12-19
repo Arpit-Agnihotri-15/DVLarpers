@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-sdk="${ANDROID_HOME:?Android SDK required}"
-export PATH="$sdk/build-tools/35.0.0:$PATH"
-jar="$sdk/platforms/android-35/android.jar"
-out="$(mktemp -d)"
-mkdir -p "$out/res/drawable" "$out/classes"
-cp ../public/icon-192.png "$out/res/drawable/icon.png"
-aapt2 compile --dir "$out/res" -o "$out/res.zip"
-aapt2 link -I "$jar" --manifest AndroidManifest.xml -o "$out/base.apk" "$out/res.zip"
-javac --release 8 -encoding UTF-8 -cp "$jar" -d "$out/classes" MainActivity.java
-d8 --lib "$jar" --min-api 26 --output "$out" "$out"/classes/app/dvlarpers/sanjaya/*.class
-(cd "$out" && zip -q base.apk classes.dex)
-zipalign -f 4 "$out/base.apk" "$out/aligned.apk"
-pass="$(openssl rand -hex 24)"
-keytool -genkeypair -keystore "$out/preview.p12" -storepass "$pass" -keypass "$pass" -alias preview -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=Sanjaya Preview'
-apksigner sign --ks "$out/preview.p12" --ks-pass "pass:$pass" --out Sanjaya-preview.apk "$out/aligned.apk"
-apksigner verify --verbose Sanjaya-preview.apk
-aapt dump badging Sanjaya-preview.apk | head -n 20 || true
-sha256sum Sanjaya-preview.apk > Sanjaya-preview.apk.sha256
+mkdir -p src/main/{assets,res/drawable}
+cp ../public/icon-192.png src/main/res/drawable/icon.png
+cp ../public/{scene.jpg,label.png} src/main/assets/
+cp ../docs/phone.png src/main/assets/code.png
+curl -fsSL --retry 3 https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx -o src/main/assets/nano.onnx
+echo 'c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d  src/main/assets/nano.onnx' | sha256sum -c -
+python3 - <<'PY'
+import re
+s=open('../src/services/yolo.ts').read().split('const hindi:')[1].split('};')[0]
+rows=re.findall(r'^  "?([^":]+)"?: "([^"]+)",',s,re.M)
+assert len(rows)==80,len(rows)
+open('src/main/assets/labels.txt','w').writelines(a+'|'+b+'\n' for a,b in rows)
+PY
+gradle --no-daemon assembleRelease assembleDebug bundleRelease
+cp build/outputs/apk/release/*unsigned.apk Sanjaya-unsigned.apk
+cp build/outputs/bundle/release/*.aab Sanjaya-unsigned.aab
+cp build/outputs/apk/debug/*.apk test.apk
+"$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Sanjaya-unsigned.apk > badging.txt
+! grep -q 'android.permission.INTERNET' badging.txt
