@@ -349,3 +349,48 @@ test("cloud authorization and origin checks", async ({ request }) => {
     ).status(),
   ).toBe(403);
 });
+
+test("crop gates upload and submits only the selected pixels", async ({
+  page: p,
+}) => {
+  await open(p);
+  await p.locator(".text").click();
+  await button(p, "Try sample").click();
+  await p.locator("summary").click();
+  await p.getByRole("slider").fill("2");
+  await expect(button(p, "Analyze photo")).toBeDisabled();
+  await button(p, "Apply crop").click();
+  await expect(p.getByText("Preview updated.")).toBeVisible();
+  await expect(button(p, "Analyze photo")).toBeEnabled();
+  await button(p, "Sanjaya server").click();
+  const sent = p.waitForRequest((r) => r.url().endsWith("/api/analyze"));
+  let bytes: Buffer | undefined;
+  await p.exposeFunction("checkPixels", (data: string) => {
+    bytes = Buffer.from(data, "base64");
+  });
+  await p.evaluate(() => {
+    const submit = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+      if (String(url) === "/api/analyze" && init?.body instanceof FormData) {
+        const file = init.body.get("image") as File;
+        const reader = new FileReader();
+        const encoded = new Promise<string>(
+          (resolve) =>
+            (reader.onload = () =>
+              resolve(String(reader.result).split(",")[1])),
+        );
+        reader.readAsDataURL(file);
+        await (
+          window as unknown as { checkPixels: (data: string) => Promise<void> }
+        ).checkPixels(await encoded);
+      }
+      return submit(url, init);
+    };
+  });
+  await button(p, "Analyze photo").click();
+  const request = await sent;
+  const info = await sharp(bytes!).metadata();
+  expect([info.width, info.height]).toEqual([450, 255]);
+  expect(info.exif).toBeUndefined();
+  expect(request.headers()["x-cloud-consent"]).toBeUndefined();
+});

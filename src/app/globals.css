@@ -936,3 +936,55 @@ footer small {
     font-size: 0.6rem;
   }
 }
+
+.frame {
+  display: flex;
+  justify-content: center;
+  background: #e9ede7;
+  border-radius: 18px;
+  margin-top: 18px;
+}
+.frame > div {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.frame .preview {
+  margin: 0;
+  height: auto;
+  width: auto;
+  max-height: 36vh;
+  max-width: 100%;
+  display: block;
+}
+.frame span {
+  position: absolute;
+  border: 3px solid #ffe995;
+  box-shadow: 0 0 0 200vmax #071c1dc2;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 56px;
+  padding: 14px 0;
+}
+.edit {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pocket > svg:last-child {
+  width: 23px !important;
+  height: 23px !important;
+}
+.account {
+  max-width: 580px;
+}
+@media (max-width: 760px) {
+  .hero {
+    background-position: right -35px center;
+  }
+  .hero h1 {
+    max-width: 50%;
+  }
+}

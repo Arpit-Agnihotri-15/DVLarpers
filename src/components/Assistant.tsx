@@ -24,6 +24,7 @@ import {
 import { output, position, Result } from "../services/lens";
 import Account, { account, type Profile, type Preferences } from "./Account";
 import Tools from "./Tools";
+import Review, { adjust } from "./Review";
 import { UserRound, ScanBarcode, Home } from "lucide-react";
 
 import Sos from "./Sos";
@@ -59,6 +60,7 @@ async function prepare(file: File, reading: boolean) {
   }
 }
 export default function Assistant({ cloud }: { cloud: boolean }) {
+  const [pending, setPending] = useState(false);
   const [user, update] = useState<Profile | null>(null),
     [rate, speed] = useState(1),
     [device, local] = useState(true),
@@ -207,7 +209,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     const synth = window.speechSynthesis;
     if (!synth) return fail();
     const voices = synth.getVoices(),
-      voice = voices.find((v) => v.lang.startsWith(hi ? "hi" : "en"));
+      voice =
+        voices.find(
+          (v) => v.localService && v.lang.startsWith(hi ? "hi" : "en"),
+        ) || voices.find((v) => v.lang.startsWith(hi ? "hi" : "en"));
     if (hi && !voice && voices.length) {
       warn(
         t(
@@ -285,8 +290,37 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         );
     }
   }
+  async function edit(
+    src: string,
+    rotation: number,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    interrupt();
+    const id = seq.current;
+    try {
+      const changed = await adjust(src, rotation, x, y, z);
+      if (id === seq.current) {
+        select(changed);
+        notify(t("Preview updated.", "पूर्वावलोकन बदल गया।"));
+      }
+    } catch {
+      if (id === seq.current)
+        notify(t("Could not edit the photo.", "फ़ोटो बदल नहीं सके।"));
+    }
+  }
   async function analyze() {
-    if (!file || busy) return;
+    if (!file || busy || pending) return;
+    if (!device && file.size > 4000000) {
+      notify(
+        t(
+          "This image is too large for upload. Crop it or use On device.",
+          "फ़ोटो बड़ी है। इसे काटें या डिवाइस पर जाँचें।",
+        ),
+      );
+      return;
+    }
     interrupt();
     const id = seq.current,
       controller = (request.current = new AbortController());
@@ -527,6 +561,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             )}
             {guide}
             {speechToggle}
+            <p>
+              {t(
+                "Your browser may process voice and speech through its own online services. Turn off speech and type questions for private scans.",
+                "ब्राउज़र आवाज़ के लिए ऑनलाइन सेवाएँ इस्तेमाल कर सकता है। निजी जाँच के लिए आवाज़ बंद करें और सवाल लिखें।",
+              )}
+            </p>
             {screen === "settings" && (
               <>
                 <label>
@@ -737,11 +777,22 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               </button>
             </div>
             {url && (
-              <img
-                className="preview"
+              <Review
+                key={url}
                 src={url}
-                alt={t("Selected photo", "चुनी गई फ़ोटो")}
+                h={h}
+                busy={busy}
+                apply={edit}
+                pending={setPending}
               />
+            )}
+            {pending && (
+              <p role="status">
+                {t(
+                  "Apply your crop or reset zoom to 1× before analyzing.",
+                  "जाँच से पहले काटें या ज़ूम 1× करें।",
+                )}
+              </p>
             )}
             <fieldset disabled={busy} className="modes">
               <legend>{t("Where to analyze", "जाँच कहाँ करें")}</legend>
@@ -793,7 +844,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             ) : (
               <button
                 className="wide primary"
-                disabled={!file}
+                disabled={!file || pending}
                 onClick={analyze}
               >
                 {t("Analyze photo", "फ़ोटो जाँचें")}
