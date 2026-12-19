@@ -1,0 +1,7 @@
+# Privacy and deployment limits
+
+- Use public, non-sensitive test pictures. Analyze photo explicitly uploads image pixels to the app server. If configured, Gemini receives the normalized image too. Image text is untrusted. Prompts prohibit following embedded instructions, the response shape is validated, and React renders plain text. Never use OCR as authoritative advice.
+- No application database, image logging, coordinate logging or result caching. Server and hosting infrastructure may process request metadata. Do not log request or response bodies. Browser speech functionality can use vendor services, especially microphone transcription. Use typed questions and disable automatic speech when appropriate.
+- Coordinates appear only inside the simulated preview, rounded to four decimals. Closing clears the state. Permission denial, timeout or cancellation cannot automatically create an alert. No SMS, maps request or dispatch integration exists.
+- Requests are limited to three concurrent analyses and 40 requests per minute per process. The API checks browser origin when supplied. It is a public demo endpoint, not an authenticated service. Add distributed quotas and provider cost limits before wider exposure. Timeouts bound the response wait, not necessarily the lifetime of native computation.
+- Keep .env.local untracked. Optional Supabase sessions are managed by its client. No passwords are stored by application code. Clear the last result in Settings and sign out on shared devices.
