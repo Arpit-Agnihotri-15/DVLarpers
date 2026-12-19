@@ -229,7 +229,8 @@ async function serve(req: Request, callback: boolean) {
     const refresh = jar.get("sj-refresh")?.value;
     const access = jar.get("sj-access")?.value;
     if (action === "logout") clear();
-    if (!refresh) return respond(200);
+    if (!refresh)
+      return respond(action === "session" || action === "logout" ? 200 : 401);
     const { data, error } = access
       ? await client.auth.setSession({
           access_token: access,
@@ -239,6 +240,12 @@ async function serve(req: Request, callback: boolean) {
     if (error || !data.user || !data.session) {
       clear();
       return respond(401);
+    }
+    if (action === "logoutAll") {
+      const out = await client.auth.signOut({ scope: "global" });
+      if (out.error) return respond(503);
+      clear();
+      return respond(200);
     }
     if (action === "logout") {
       await client.auth.signOut({ scope: "local" });

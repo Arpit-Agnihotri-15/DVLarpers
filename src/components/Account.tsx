@@ -1,3 +1,4 @@
+import { download } from "../services/download";
 import { useState, useEffect } from "react";
 import {
   LockKeyhole,
@@ -209,6 +210,50 @@ export default function Account({
             >
               <SlidersHorizontal />
               {t("Save preferences", "पसंद सहेजें")}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    t(
+                      "Download unencrypted account details and preferences?",
+                      "खाता और पसंद बिना एन्क्रिप्शन डाउनलोड करें?",
+                    ),
+                  )
+                )
+                  download(
+                    "sanjaya-profile.json",
+                    JSON.stringify(
+                      {
+                        username: user.username,
+                        email: user.email,
+                        name: user.name,
+                        preferences,
+                      },
+                      null,
+                      2,
+                    ),
+                  );
+              }}
+            >
+              {t("Export profile", "प्रोफ़ाइल डाउनलोड")}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    t(
+                      "Sign out all devices? Existing access tokens may remain valid until expiry.",
+                      "सभी उपकरणों से साइन आउट करें?",
+                    ),
+                  )
+                )
+                  submit("logoutAll");
+              }}
+            >
+              {t("Sign out everywhere", "सभी से साइन आउट")}
             </button>
             <button disabled={busy} onClick={() => submit("logout")}>
               <LogOut />
