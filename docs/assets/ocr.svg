@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="129" height="28" viewBox="0 0 129 28" role="img" aria-label="OCR · Tesseract">
+  <title>OCR · Tesseract</title>
+  <clipPath id="pill"><rect width="129" height="28" rx="6"/></clipPath>
+  <g clip-path="url(#pill)"><rect width="129" height="28" fill="#303942"/><rect x="42" width="87" height="28" fill="#6440a0"/></g>
+  <g fill="white" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600">
+    <text x="21" y="18">OCR</text><text x="85.5" y="18">Tesseract</text>
+  </g>
+</svg>

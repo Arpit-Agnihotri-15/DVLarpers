@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="158" height="28" viewBox="0 0 158 28" role="img" aria-label="Web app · Open demo">
+  <title>Web app · Open demo</title>
+  <clipPath id="pill"><rect width="158" height="28" rx="6"/></clipPath>
+  <g clip-path="url(#pill)"><rect width="158" height="28" fill="#303942"/><rect x="71" width="87" height="28" fill="#10634f"/></g>
+  <g fill="white" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600">
+    <text x="35.5" y="18">Web app</text><text x="114.5" y="18">Open demo</text>
+  </g>
+</svg>

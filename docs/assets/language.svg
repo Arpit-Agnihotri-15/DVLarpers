@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="223" height="28" viewBox="0 0 223 28" role="img" aria-label="Languages · English + हिन्दी">
+  <title>Languages · English + हिन्दी</title>
+  <clipPath id="pill"><rect width="223" height="28" rx="6"/></clipPath>
+  <g clip-path="url(#pill)"><rect width="223" height="28" fill="#303942"/><rect x="85" width="138" height="28" fill="#865208"/></g>
+  <g fill="white" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600">
+    <text x="42.5" y="18">Languages</text><text x="154" y="18">English + हिन्दी</text>
+  </g>
+</svg>

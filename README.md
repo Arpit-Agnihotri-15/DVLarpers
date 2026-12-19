@@ -1,76 +1,234 @@
-# Sanjaya · Visual assistance in English and Hindi
+<p align="center">
+  <a href="https://sanjaya-dvlarpers.vercel.app/"><img src="docs/assets/sanjaya.png" width="100%" alt="Sanjaya — Hear what’s in view. English and Hindi."></a>
+</p>
 
-**Code Variant CV-P03-035** · [Launch Sanjaya](https://sanjaya-dvlarpers.vercel.app) · [Watch the walkthrough](https://raw.githubusercontent.com/Arpit-Agnihotri-15/DVLarpers/main/docs/Sanjaya-demo.mp4) · [Release tests](docs/TESTING.md)
+<h1 align="center">Sanjaya · AI visual assistance</h1>
 
-<img src="docs/phone.png" width="172" alt="Scan to open the HTTPS app on a phone">
+<p align="center">
+  Hear what the camera sees, read a label aloud, and ask questions about a photo.<br>
+  Use English or हिन्दी on a phone or computer. Start as a guest.
+</p>
 
-## Start live detection
+<p align="center">
+  <a href="https://sanjaya-dvlarpers.vercel.app/"><strong>Open Sanjaya</strong></a> &nbsp; · &nbsp;
+  <a href="docs/DEMO.md">Follow the demo</a> &nbsp; · &nbsp;
+  <a href="#documentation">Documentation</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/issues/new">Report a bug</a>
+</p>
 
-Choose **Live detection** then **Start camera**. Hold the phone still indoors. Choose **People only** for a shorter report. Frames stay in this browser. Sanjaya reports up to four groups by image position after two overlapping detections, prioritizing people. It never tries to recognize a face or identity. Choose **Speech off** to mute updates or **Repeat detection** to hear the latest result. Stop the camera before moving. The frame rate depends on the device.
+<p align="center">
+  <a href="https://sanjaya-dvlarpers.vercel.app/"><img src="docs/assets/app.svg" alt="Open the web demo"></a>
+  <a href="#accessibility"><img src="docs/assets/language.svg" alt="Languages · English and Hindi"></a>
+  <a href="#how-it-works"><img src="docs/assets/detector.svg" alt="Vision · YOLOX"></a>
+  <a href="#how-it-works"><img src="docs/assets/ocr.svg" alt="OCR · Tesseract"></a>
+  <a href="#local-development"><img src="docs/assets/framework.svg" alt="Next.js 16"></a>
+</p>
 
-Open **Menu → Personal setup** for the seven-step survey. **Discover** groups tools by purpose. **Activity** holds up to 30 explicitly saved text entries in this tab by default. Browser storage is readable on shared devices. Clear saved entries before leaving. **Settings** offers text size, contrast, motion, camera, reader mode, shortcuts, speech and storage controls.
+## Table of contents
 
-## Start with a photo
+- [Why Sanjaya](#why-sanjaya)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Accessibility](#accessibility)
+- [Privacy and safety](#privacy-and-safety)
+- [How it works](#how-it-works)
+- [Local development](#local-development)
+- [Testing and performance](#testing-and-performance)
+- [Deployment and accounts](#deployment-and-accounts)
+- [Troubleshooting](#troubleshooting)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
 
-- **Describe surroundings** identifies objects, gives relative positions and displays a numbered photo map. Ask Sanjaya answers supported questions such as “Where is the bottle?” or “What is on the table?” The previous image is never a live view.
-- **Read text** uses English and Hindi OCR, including small screenshots and dark-background text. Crop or rotate before scanning. Play, repeat, copy, or ask for the lines with numbers.
-- **Pocket tools** reads text from the same photo used for color, magnification and codes. Code scanning tries the device decoder where supported, then ZXing with rotation, inversion, scaling and center crops. Links stay as plain text.
-- **Ask Sanjaya** works without a scan. Try “3 kg to g”, “15% of 240” followed by “+ 5”, or “What is photosynthesis?”. For an article, review the displayed topic and choose Search Wikipedia. Select Tell me more for a longer excerpt when available. This sends the topic directly to Wikipedia. No images or prior turns accompany the search. Clear chat or leave the tool to remove the conversation.
-- **Account** creates a username and password. Save language, speech speed and automatic playback. Use a password manager. There is no email recovery. All private tools work as a guest.
-- **Demo SOS** practices asking for help with a fictional contact and optional local location preview. No one is contacted.
+## Why Sanjaya
 
-For controlled indoor use. Detection and OCR can be wrong. Never rely on this for navigation, safety decisions, medication instructions or emergency response.
+Finding a bottle on a crowded table and reading the amount printed on it are two different tasks. Sanjaya lets a blind or low-vision user start with a spoken description, ask where the bottle appears, then switch to a close-up of the label.
 
-## Choose where analysis runs
+- **Choose what to hear.** Filter live announcements to people, repeat a result, or leave speech to your screen reader.
+- **Check the evidence.** Compare the description with a numbered photo map, or review the exact lines the text reader extracted.
+- **Keep control of the camera.** Live frames stay on the device. You can try both sample scans without granting camera access.
 
-| Choice | Contents sent | Engine |
-| --- | --- | --- |
-| On device, default | Model downloads only. No image upload | YOLOX Nano or YOLOX-S, Tesseract.js |
-| Sanjaya server | Normalized image to this server after Analyze photo | YOLOX-S and Tesseract on Node |
+<p align="center">
+  <a href="docs/assets/home.png"><img src="docs/assets/home.png" width="31%" alt="Home screen with Live detection, Describe surroundings, Read text and Ask Sanjaya"></a>
+  <a href="docs/assets/scene.png"><img src="docs/assets/scene.png" width="31%" alt="Scene report showing a chair on the left and a table, bottle and cup on the right"></a>
+  <a href="docs/assets/text.png"><img src="docs/assets/text.png" width="31%" alt="Text reader showing MANGO JUICE and 250 ml with speech, save and copy controls"></a>
+</p>
 
-The default detector downloads about 3.7 MB of weights plus runtime files. Detailed scan uses a separate 35.9 MB model. Low-confidence or empty fast scans automatically retry with this larger model on the same device, except for uniform images. See [timings and methodology](docs/PERFORMANCE.md). The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
+<p align="center"><em>Home · Scene description and object map · Label reader</em></p>
 
-## Development
+## Quick start
 
-Use current Node.js (tested locally with 25.6.1), npm and Chrome. Initial installation requires access to GitHub and the npm registry.
+<img align="right" src="docs/phone.png" width="118" alt="QR code for the Sanjaya web app linked below">
 
-    git clone https://github.com/Arpit-Agnihotri-15/DVLarpers.git
-    cd DVLarpers
-    npm ci
-    npm run dev
+1. [Open Sanjaya](https://sanjaya-dvlarpers.vercel.app/) and choose **Get started**. No account or API key is required.
+2. Choose **Describe surroundings → Try sample → Analyze photo**. Allow time for the first model download.
+3. Open **Ask Sanjaya** and ask “Where is the bottle?” The sample places it on the right.
+4. Return **Home** and choose **Read text → Try sample → Analyze photo**. Check that the result includes **MANGO JUICE** and **250 ml**.
 
-Open http://localhost:3000. The install script verifies YOLOX-S weights by checksum and stages OCR and WASM files. If interrupted, run `node scripts/models.mjs`. Local recognition requires no secrets.
+<br clear="right">
 
-    npm run lint
-    npm run build
-    npm test
-    npm run start
+### Try the live camera
 
-Lint runs strict TypeScript checks. Playwright starts or reuses a production server on port 3180. Use Chrome, or install Chromium and set TEST_BROWSER=chromium. On phones open the HTTPS app and choose Install or Add to Home Screen if available. No native APK or offline guarantee.
+Stand or sit still in a familiar indoor space. Choose **Live detection**, select the front or rear camera, then press **Start camera**. Grant camera access and hold the view steady for two readings. Try **People only** or **Repeat detection**. Press **Stop camera** when finished.
 
-## Deployment and integrations
+> [!IMPORTANT]
+> Sanjaya is for controlled indoor practice. It can miss objects and misread text. Left and right describe the camera image. Never rely on it for navigation, hazard detection, medication instructions or emergency response. **Demo SOS sends no message and contacts nobody.**
 
-Import the GitHub repository in Vercel with the Next.js preset and allow npm lifecycle scripts. Use the Node runtime, default project root and npm run build. Redeploy after changes. Verify both [API samples](docs/API.md). For local configuration copy .env.example to .env.local. Never commit secrets.
+## Features
 
-| Variable | Use |
+| Tool | What you can do |
 | --- | --- |
-| NEXT_PUBLIC_SUPABASE_URL | Supabase project URL |
-| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Supabase publishable client key |
-| SUPABASE_FUNCTION_JWT | Server-side legacy anon JWT for the registration Edge Function, never a service-role key |
-| SANJAYA_REGISTRATION_KEY | Server-only random registration secret |
+| **Live detection** | Hear changes in the scene and see object boxes. People take priority in announcements. The app does not identify individuals. |
+| **Describe surroundings** | Capture, upload or try a sample photo. Review the object map or select **Detailed scan** for small or hard-to-see items. |
+| **Read text** | Crop or rotate a page, read it in sections, inspect label details, and replay or copy the text. Verify important numbers against the original. |
+| **Pocket tools** | Use one photo to read text, magnify details, increase contrast, estimate the center color or decode a QR code or barcode. Decoded links stay as text. |
+| **Ask Sanjaya** | Type or speak a question about the last scan. Without a photo, try “15% of 240” followed by “+ 5”, or “3 kg to g”. Confirm a Wikipedia lookup for public topics. |
+| **Activity** | Save up to 30 text entries, rename them, listen again or delete them. Only entries you explicitly save appear here. |
+| **Demo SOS** | Rehearse a request for help with a fictional contact. Preview location after confirmation, practice denial, or simulate without location. |
 
-To deploy your own account backend, create a dedicated Supabase project with email/password auth. Use a random registration secret of at least 32 bytes. Replace __SERVER_TOKEN_DIGEST__ in [the function template](supabase/register.ts.template) with its lowercase SHA-256 hex digest, then deploy the file as index.ts under register-sanjaya with JWT verification enabled. The Edge runtime supplies its own admin key. The username uses a non-deliverable internal identifier. Username registration never sends mail and never verifies ownership of a real address. No application tables are needed.
+## Accessibility
 
-### Optional account providers
+Open **Menu → Personal setup** for a seven-step walkthrough. You can revisit individual preferences in **Settings**.
 
-Username accounts work independently of the following flags. Only enable a provider after configuring and testing its real credentials in an isolated environment. Add the exact HTTPS app URL ending in /api/account to Supabase Auth redirect URLs. Use the same browser for the PKCE callback.
+- Switch between English and हिन्दी. The reader preserves the original scanned text.
+- Adjust text size, contrast, theme, focus indicators, motion and control size.
+- Choose speech language, speed, pitch and shorter descriptions. **Screen reader mode** suppresses automatic app speech to reduce overlapping voices.
+- Pin frequently used tools to Home. Use **Stop speech** to interrupt a reading without leaving the screen.
 
-- Email verification and password recovery require working SMTP and confirmation enabled in Supabase. Set NEXT_PUBLIC_EMAIL_AUTH=true after verifying delivery.
-- For Google OAuth, configure the Google client ID and secret in Supabase Auth and register Supabase’s displayed callback in Google. Set NEXT_PUBLIC_GOOGLE_AUTH=true after testing. Public flags require a new build.
-- Permanent self-deletion requires SUPABASE_SERVICE_ROLE_KEY on the server only. Leave it absent unless approved and protected. The endpoint resolves the current authenticated user and requires DELETE confirmation. Local text on other devices must be cleared there.
+See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow and screen reader testing notes.
 
-[Testing report](docs/TESTING_REPORT.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Accessibility audit](docs/ACCESSIBILITY_AUDIT.md) · [Journeys](docs/USER_JOURNEY_AUDIT.md) · [Android plan](docs/APK_PLAN.md)
+## Privacy and safety
 
-[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md) · [Market comparison](docs/COMPARISON.md) · [Walkthrough](docs/DEMO.md) · [Original v1 plan](BUILD_PLAN.md)
+| Action | Where the data goes |
+| --- | --- |
+| Live detection, Pocket tools or **On device** scans | The browser downloads model files. Image processing stays on the device. |
+| **Sanjaya server** scan | Choosing this mode and pressing **Analyze photo** sends a processed image to the app server. The app does not save it to an account. |
+| Voice input and speech | Browser or device speech services may process audio or text online. For sensitive material, type and switch speech off. |
+| **Search Wikipedia** | After confirmation, the browser sends the displayed topic directly to Wikipedia. The request excludes images and previous turns. Chat clears when you leave or clear it. |
+| Saved text and accounts | Saved text stays in the tab by default. Browser storage is optional and unencrypted. Supabase handles sign-in and preferences you choose to sync. |
+| Demo SOS | Coordinates stay in the preview and clear when you close it. No alert leaves the app. |
 
-Built with Next.js, TypeScript, [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), ONNX Runtime Web, Tesseract.js, ZXing, Supabase Auth, Lucide and Sharp. The indoor test scene and camera illustration are generated assets. Recognition runs anew for every image.
+On a shared device, clear **Activity** before signing out. Revoke camera, microphone or location permission in your browser’s site settings. Read the [security notes](docs/SECURITY.md) and [known limitations](docs/KNOWN_LIMITATIONS.md).
+
+## How it works
+
+| Component | Implementation |
+| --- | --- |
+| Web interface | Next.js App Router, React, TypeScript and Lucide icons |
+| Live recognition | [YOLOX Nano](https://github.com/Megvii-BaseDetection/YOLOX) at 416 × 416 through ONNX Runtime Web in a dedicated worker. Consecutive frames must agree before an announcement. |
+| Still photos | Compare the original and mirrored image. Weak or empty fast results retry with YOLOX-S at 640 × 640. Uniform images skip inference. |
+| Text and codes | Tesseract.js with English and Hindi language data. Code scanning tries the device decoder where supported, then ZXing with rotation, inversion and center crops. |
+| Questions | Local rules handle supported questions, calculations and follow-ups. Optional Wikipedia answers include a source link. General-purpose generative chat is unavailable. |
+| Server and accounts | Next.js route handlers, Sharp for image processing, optional Supabase Auth and Vercel hosting |
+
+The detectors cover **80 common categories**. Nano uses approximately **3.7 MB** of weights. Detailed scans use a separate **35.9 MB** model. Runtime and language files add to the first download. Offline availability depends on the browser cache.
+
+## Local development
+
+Use Node.js, npm, Git and a modern browser. The project was tested with Node.js 25.6.1 and Chrome. The first install needs access to npm and GitHub.
+
+```bash
+git clone https://github.com/Arpit-Agnihotri-15/DVLarpers.git
+cd DVLarpers
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Guest recognition works without environment variables. The install script verifies both detector downloads by checksum and stages the runtime and OCR assets in `public/engines/`.
+
+<details>
+<summary><strong>Repository layout</strong></summary>
+
+```text
+src/
+  app/           Pages, styles and API routes
+  components/    Camera, reader, chat, settings, accounts and SOS
+  services/      Inference workers, OCR, barcode decoding and questions
+scripts/         Model installation and browser benchmark
+public/          Branding, sample images and generated runtime assets
+supabase/        Username registration function template
+tests/           Playwright and accessibility checks
+docs/            Screenshots, architecture, audits and demo material
+```
+
+</details>
+
+## Testing and performance
+
+```bash
+npm run lint
+npm run build
+npm test
+```
+
+`npm run lint` runs TypeScript checks. Playwright starts or reuses a production server on port 3180. The default browser is Chrome. For Chromium, install it with `npx playwright install chromium` and set `TEST_BROWSER=chromium` in your shell.
+
+To measure detection and reading speed, run `npm run start -- -p 3180` after building. In another terminal, run `node scripts/benchmark.cjs`.
+
+| Local Chrome sample | Earlier build | Optimized build |
+| --- | ---: | ---: |
+| First live result | 7.08 s | 4.72 s |
+| Repeat live start | 5.10 s | 0.87 s |
+| Still photo after live detection | 3.08 s | 0.41 s |
+| First label read | 1.94 s | 1.39 s |
+
+These are individual observations with a simulated camera stream. Phone hardware, lighting, network speed and cached assets affect results. See [benchmark methodology](docs/PERFORMANCE.md) for the inputs and limitations.
+
+## Deployment and accounts
+
+Import this repository into Vercel using the Next.js preset, repository root and Node runtime. Allow npm lifecycle scripts so the model assets are installed. Build with `npm run build`. After deployment, verify the [API samples](docs/API.md) and test camera permissions over HTTPS.
+
+<details>
+<summary><strong>Optional Supabase account setup</strong></summary>
+
+For local development, put configuration in `.env.local`. For production, use the project’s environment settings and redeploy. Keep secrets out of Git.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable client key |
+| `SUPABASE_FUNCTION_JWT` | Server-side legacy anon JWT for the registration function. Never use a service-role key here. |
+| `SANJAYA_REGISTRATION_KEY` | Server-only random registration secret of at least 32 bytes |
+
+1. Enable email and password authentication in a dedicated Supabase project.
+2. Replace `__SERVER_TOKEN_DIGEST__` in the [registration template](supabase/register.ts.template) with the lowercase SHA-256 hex digest of the registration secret.
+3. Deploy the template as `index.ts` in the `register-sanjaya` Edge Function with JWT verification enabled. The Edge runtime provides its admin key.
+
+Username accounts use an internal, non-deliverable address. They have no email recovery. No application tables are required.
+
+**Optional providers** require separate configuration and testing. Allow the exact HTTPS callback URL ending in `/api/account` in Supabase Auth. Complete the PKCE flow in the same browser.
+
+- **Email** requires working SMTP and confirmation. Verify delivery before setting `NEXT_PUBLIC_EMAIL_AUTH=true`.
+- **Google** requires OAuth credentials in Supabase Auth and the Supabase callback registered with Google. Set `NEXT_PUBLIC_GOOGLE_AUTH=true` only after testing.
+- **Account deletion** requires `SUPABASE_SERVICE_ROLE_KEY` on the server only. Leave it unset unless approved and protected. Deleting an account does not erase local text on other devices.
+
+</details>
+
+## Troubleshooting
+
+| Symptom | What to try |
+| --- | --- |
+| Camera does not start | Use HTTPS or localhost, allow the camera in site settings and close other camera apps. |
+| First scan takes time | Keep the connection active during model downloads. If local installation was interrupted, run `node scripts/models.mjs`. |
+| A small object is missing | Hold still, move the camera closer while stationary, or take a photo and select **Detailed scan**. |
+| Text or codes are unclear | Reduce glare, straighten the page and keep all code edges visible. Crop text to one label or paragraph. |
+| Speech is silent | Check device volume, installed language voices, **Speech on** and screen reader mode. |
+
+## Documentation
+
+| Topic | Resources |
+| --- | --- |
+| Demonstration | [Current demo steps](docs/DEMO.md) · [Earlier recorded walkthrough](docs/Sanjaya-demo.mp4) · [Phone QR](docs/phone.png) |
+| Engineering | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Performance](docs/PERFORMANCE.md) |
+| Quality | [Testing report](docs/TESTING_REPORT.md) · [User journeys](docs/USER_JOURNEY_AUDIT.md) · [Accessibility](docs/ACCESSIBILITY_AUDIT.md) |
+| Scope | [Security](docs/SECURITY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md) · [Product comparison](docs/COMPARISON.md) · [Android plan](docs/APK_PLAN.md) |
+
+## Contributing
+
+[Report a bug](https://github.com/Arpit-Agnihotri-15/DVLarpers/issues/new) with your browser, device, language, steps and expected result. If possible, reproduce the issue with a built-in sample. Keep private images, locations, passwords and account details out of public issues.
+
+For code changes, include a regression test and run the checks above. For interface changes, check narrow screens, keyboard focus and both languages.
+
+---
+
+<p align="center"><strong>Code Variant · CV-P03-035</strong><br>AI Visual Assistance &amp; Emergency Support · DVLarpers</p>
+<p align="center"><a href="#table-of-contents">Back to contents ↑</a></p>
