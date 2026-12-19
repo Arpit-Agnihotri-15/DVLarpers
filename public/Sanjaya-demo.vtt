@@ -1,0 +1,53 @@
+WEBVTT
+
+00:00:01.936 --> 00:00:08.536
+Sanjaya helps you explore a photo, read printed text, and practice asking for help.
+
+00:00:10.191 --> 00:00:16.221
+For this camera demonstration, a simulated video feed uses the sample room. Detection runs on the device.
+
+00:00:16.271 --> 00:00:22.871
+chair on the left, dining table on the right, bottle on the right, cup on the right
+
+00:00:23.757 --> 00:00:30.213
+Let’s try the sample scene. By default, the photo stays on this device.
+
+00:00:30.263 --> 00:00:36.863
+In this photo: chair on the left and dining table on the right. Possibly above the table: bottle and cup.
+
+00:00:40.127 --> 00:00:43.846
+bottle on the right
+
+00:00:43.896 --> 00:00:49.747
+Visible in this photo: 1
+
+00:00:49.797 --> 00:00:55.852
+Now let’s read a label, including the exact quantity and units.
+
+00:00:55.902 --> 00:01:02.502
+MANGO JUICE
+250 milliliters
+
+00:01:04.231 --> 00:01:09.156
+The web reader handles multi page documents. Here are two pages of garden notes.
+
+00:01:09.206 --> 00:01:15.806
+Search for water and bookmark the matching section. The browser remembers the reading position.
+
+00:01:17.542 --> 00:01:22.309
+Pocket tools can read a code without opening the link.
+
+00:01:22.359 --> 00:01:28.959
+We can give this code a name. Next time, the app will read that name aloud.
+
+00:01:29.806 --> 00:01:36.406
+Demo S O S uses a fictional contact. This recording uses test coordinates and simulated browser permissions.
+
+00:01:38.844 --> 00:01:45.444
+Demo alert simulated with location. No message was sent.
+
+00:01:46.840 --> 00:01:50.748
+Location denied. No alert sent.
+
+00:01:50.798 --> 00:01:57.100
+Demo alert simulated without location. No message was sent.

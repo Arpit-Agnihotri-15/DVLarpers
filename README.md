@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://sanjaya-dvlarpers.vercel.app/"><strong>Open web app on Vercel</strong></a> &nbsp; · &nbsp;
-  <a href="https://raw.githubusercontent.com/Arpit-Agnihotri-15/DVLarpers/main/docs/Sanjaya-demo.mp4"><strong>Watch demo (1:57)</strong></a> &nbsp; · &nbsp;
+  <a href="https://sanjaya-dvlarpers.vercel.app/demo.html"><strong>Watch demo (1:57)</strong></a> &nbsp; · &nbsp;
   <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk"><strong>Download APK</strong></a> &nbsp; · &nbsp;
   <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx"><strong>PowerPoint</strong></a>
 </p>
