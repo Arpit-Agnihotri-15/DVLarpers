@@ -22,18 +22,25 @@ import {
   RotateCw,
 } from "lucide-react";
 import { output, position, Result } from "../services/lens";
-import Account from "./Account";
+import Account, { account, type Profile, type Preferences } from "./Account";
+import Tools from "./Tools";
+import { UserRound, ScanBarcode, Home } from "lucide-react";
+
 import Sos from "./Sos";
 import Voice from "./Voice";
 type Mode = "scene" | "text";
-type Screen = Mode | "home" | "settings" | "voice" | "guide";
-async function prepare(file: File) {
+type Screen =
+  Mode | "home" | "settings" | "voice" | "guide" | "tools" | "account";
+async function prepare(file: File, reading: boolean) {
   if (file.size > 25000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
     throw Error();
   const img = await createImageBitmap(file);
   try {
     const canvas = document.createElement("canvas"),
-      ratio = Math.min(1, 1800 / Math.max(img.width, img.height));
+      ratio = Math.min(
+        1,
+        (reading ? 2400 : 1600) / Math.max(img.width, img.height),
+      );
     canvas.width = Math.round(img.width * ratio);
     canvas.height = Math.round(img.height * ratio);
     const ctx = canvas.getContext("2d")!;
@@ -41,13 +48,22 @@ async function prepare(file: File) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((ok, no) =>
-      canvas.toBlob((b) => (b ? ok(b) : no()), "image/jpeg", 0.92),
+      canvas.toBlob(
+        (b) => (b ? ok(b) : no()),
+        reading && file.type === "image/png" ? "image/png" : "image/jpeg",
+        0.95,
+      ),
     );
   } finally {
     img.close();
   }
 }
 export default function Assistant({ cloud }: { cloud: boolean }) {
+  const [user, update] = useState<Profile | null>(null),
+    [rate, speed] = useState(1),
+    [device, local] = useState(true),
+    [gemini, setGemini] = useState(false),
+    [first, welcome] = useState(false);
   const [h, language] = useState(false),
     [auto, audio] = useState(true),
     [ready, init] = useState(false),
@@ -66,6 +82,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     speech = useRef(0);
   const t = (en: string, hi: string) => (h ? hi : en);
   const title = {
+    tools: t("Pocket tools", "उपकरण"),
+    account: t("Account", "खाता"),
     home: t("How can I help?", "मैं कैसे मदद करूँ?"),
     scene: t("Describe surroundings", "आसपास का वर्णन"),
     text: t("Read text", "पाठ पढ़ें"),
@@ -73,17 +91,41 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     voice: t("Context Lens", "कॉन्टेक्स्ट लेंस"),
     guide: t("Welcome to Sanjaya", "संजय में स्वागत है"),
   };
-  const privacy =
-    t(
-      "Only Analyze photo uploads your image to this server. ",
-      "केवल फ़ोटो जाँचें दबाने पर फ़ोटो सर्वर को भेजी जाएगी। ",
-    ) +
-    (cloud
-      ? t("Gemini also receives it.", "इसे Gemini को भी भेजा जाएगा।")
+  const privacy = device
+    ? t(
+        "Your photo stays on this device. First use downloads the recognition model.",
+        "फ़ोटो इस डिवाइस पर रहती है। पहली बार मॉडल डाउनलोड होता है।",
+      )
+    : gemini
+      ? t(
+          "Uploads to Sanjaya and Google Gemini. Only use public, non-sensitive images. Google may review them.",
+          "फ़ोटो संजय और Google Gemini को भेजी जाएगी। केवल सार्वजनिक फ़ोटो चुनें। Google इसकी समीक्षा कर सकता है।",
+        )
       : t(
-          "Analysis runs here without a cloud AI service.",
-          "जाँच इसी सर्वर पर होती है।",
-        ));
+          "Analyze photo sends a copy without metadata to Sanjaya’s server. No scan history is saved.",
+          "फ़ोटो जाँचें दबाने पर बिना मेटाडेटा की प्रति सर्वर पर जाती है। कोई इतिहास नहीं रखा जाता।",
+        );
+  function apply(p: Preferences) {
+    speed(p.rate);
+    language(p.lang === "hi");
+    audio(p.auto);
+    try {
+      localStorage.rate = String(p.rate);
+      localStorage.lang = p.lang;
+      localStorage.auto = p.auto ? "on" : "off";
+    } catch {
+      notify(t("Temporary settings", "अस्थायी सेटिंग्स"));
+    }
+  }
+  function profile(u: Profile | null) {
+    update(u);
+    if (!u) {
+      interrupt();
+      save(null);
+      name("Asha");
+      local(true);
+    }
+  }
   const guide = (
     <>
       <p>
@@ -106,17 +148,22 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       language(localStorage.lang === "hi");
       audio(localStorage.auto !== "off");
       if (!localStorage.visited) {
-        show("guide");
+        welcome(true);
         localStorage.visited = "yes";
       }
     } catch {
-      show("guide");
+      welcome(true);
     }
-    if (
-      location.hash.includes("access_token") ||
-      location.hash.includes("error")
-    )
-      show("settings");
+    account("session")
+      .then((u) => {
+        update(u);
+      })
+      .catch(() => update(null));
+    try {
+      const value = Number(localStorage.rate);
+      if (value >= 0.6 && value <= 1.6) speed(value);
+    } catch {}
+
     init(true);
     window.speechSynthesis?.getVoices();
     return () => window.speechSynthesis?.cancel();
@@ -171,6 +218,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       return;
     }
     const u = new SpeechSynthesisUtterance(text);
+    u.rate = rate;
     u.lang = hi ? "hi-IN" : "en-IN";
     if (voice) u.voice = voice;
     u.onerror = fail;
@@ -196,6 +244,9 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     select(null);
     notify("");
     show(s);
+    local(true);
+    setGemini(false);
+    welcome(false);
     if (s === "scene" || s === "text") save(null);
   }
   function toggle() {
@@ -219,7 +270,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               if (!r.ok) throw Error();
               return r.blob();
             })
-          : await prepare(source);
+          : await prepare(source, screen === "text");
       if (seq.current === id) {
         select(image);
         notify(t("Photo ready.", "फ़ोटो तैयार है।"));
@@ -248,26 +299,50 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     data.set("mode", screen);
     loading(true);
     notify(t("Analyzing photo…", "फ़ोटो की जाँच हो रही है…"));
-    const timer = setTimeout(() => controller.abort(), 40000);
+    const timer = setTimeout(() => controller.abort(), device ? 120000 : 40000);
     try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        body: data,
-        signal: controller.signal,
-      });
-      if (!res.ok) throw Error();
-      const r: Result = await res.json();
+      let r: Result;
+      if (device) {
+        const { onDevice } = await import("../services/private");
+        r = await onDevice(file, screen as Mode, controller.signal);
+        controller.signal.throwIfAborted();
+      } else {
+        if (gemini && !(await account("session"))) {
+          update(null);
+          local(true);
+          setGemini(false);
+          throw Error("Sign in");
+        }
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: gemini ? { "x-cloud-consent": "gemini" } : {},
+          body: data,
+          signal: controller.signal,
+        });
+        if (!res.ok) throw Error();
+        r = await res.json();
+      }
       if (seq.current !== id) return;
       save(r);
       select(null);
-      notify("");
-      const s = output(r, h);
+      notify(
+        gemini && r.provider !== "Gemini"
+          ? t(
+              "Gemini unavailable. Used the server model instead.",
+              "Gemini उपलब्ध नहीं है। सर्वर मॉडल इस्तेमाल हुआ।",
+            )
+          : "",
+      );
+      const s =
+        (r.unclear && r.mode === "text" && r.text
+          ? t("Some text is uncertain. ", "कुछ शब्द अस्पष्ट हैं। ")
+          : "") + output(r, h);
       say(s, r.mode === "text" && r.text ? /[\u0900-\u097f]/.test(s) : h);
     } catch {
       if (seq.current === id)
         notify(
           t(
-            "Couldn’t analyze the photo. Check your connection and try again.",
+            "Couldn’t analyze the photo. Try again or switch processing modes.",
             "फ़ोटो की जाँच नहीं हुई। कनेक्शन जाँचें और फिर कोशिश करें।",
           ),
         );
@@ -329,6 +404,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             <Languages />
             {h ? "English" : "हिन्दी"}
           </button>
+          <button className="profile" onClick={() => go("account")}>
+            <UserRound />
+            {user ? "@" + user.username : t("Account", "खाता")}
+          </button>
           <button onClick={() => go("settings")}>
             <Settings />
             {title.settings}
@@ -356,8 +435,28 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             </button>
           )}
         </div>
+        {home && first && (
+          <div className="intro">
+            <span>
+              {t(
+                "Choose a tool. Photos stay on your device by default.",
+                "उपकरण चुनें। फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं।",
+              )}
+            </span>
+            <button onClick={() => welcome(false)}>
+              {t("Get started", "शुरू करें")}
+            </button>
+          </div>
+        )}
         {home ? (
           <>
+            <div className="section">
+              <h2>{t("Explore", "चुनें")}</h2>
+              <span>
+                <ShieldCheck />
+                {t("Private by default", "निजी मोड")}
+              </span>
+            </div>
             <div className="choices">
               {(["scene", "text"] as const).map((m, i) => (
                 <button key={m} className={"choice " + m} onClick={() => go(m)}>
@@ -368,19 +467,30 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                   <strong>{title[m]}</strong>
                   <small>
                     {i
-                      ? t(
-                          "Hear signs, labels and printed words.",
-                          "संकेत, लेबल और छपे शब्द सुनें।",
-                        )
+                      ? t("Hear signs and labels.", "संकेत, लेबल और छपे शब्द सुनें।")
                       : t(
-                          "Identify objects and where they are.",
+                          "Find objects and positions.",
                           "वस्तुएँ और उनकी जगह जानें।",
                         )}
                   </small>
                 </button>
               ))}
             </div>
-            {ask}
+            <div className="secondary">
+              {ask}
+              <button className="ask pocket" onClick={() => go("tools")}>
+                <span className="round">
+                  <ScanBarcode />
+                </span>
+                <span>
+                  {title.tools}
+                  <small>
+                    {t("Zoom, colors and codes", "बड़ा करें, रंग या कोड पढ़ें")}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
             <div className="row">
               {result && (
                 <button
@@ -399,6 +509,14 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               </button>
             </div>
           </>
+        ) : screen === "tools" ? (
+          <Tools key={version} {...{ h, say, stop }} />
+        ) : screen === "account" ? (
+          <Account
+            {...{ h, user, apply }}
+            update={profile}
+            preferences={{ lang: h ? "hi" : "en", rate, auto }}
+          />
         ) : screen === "guide" || screen === "settings" ? (
           <section className="panel">
             {screen === "guide" && (
@@ -432,7 +550,29 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 >
                   {t("Clear last result and alias", "पिछला परिणाम और नाम हटाएँ")}
                 </button>
-                <Account h={h} />
+                <label>
+                  {t("Speech speed", "आवाज़ की गति")} · {rate}×
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={1.6}
+                    step={0.1}
+                    value={rate}
+                    onChange={(e) =>
+                      apply({
+                        lang: h ? "hi" : "en",
+                        auto,
+                        rate: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <button onClick={() => go("account")}>
+                  <UserRound />
+                  {user
+                    ? "@" + user.username
+                    : t("Create account or sign in", "खाता बनाएँ या साइन इन करें")}
+                </button>
               </>
             )}
           </section>
@@ -449,7 +589,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               {result.unclear && (
                 <p>
                   {t(
-                    "Some details are unclear. Try a brighter photo.",
+                    "Some details are uncertain. Check the result or retake the photo.",
                     "कुछ विवरण स्पष्ट नहीं हैं। अधिक रोशनी में फिर कोशिश करें।",
                   )}
                 </p>
@@ -458,7 +598,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 {output(result, h)}
               </p>
               {result.mode === "scene" && (
-                <ul>
+                <ol>
                   {result.items.map((i, k) => (
                     <li key={k}>
                       {position(i, h)}{" "}
@@ -466,7 +606,38 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                         " · " + Math.round(i.score * 100) + "%"}
                     </li>
                   ))}
-                </ul>
+                </ol>
+              )}
+              {result.mode === "scene" && !!result.items.length && (
+                <figure className="map">
+                  <figcaption>
+                    {t(
+                      "Photo map · approximate positions",
+                      "फ़ोटो मानचित्र · अनुमानित जगह",
+                    )}
+                  </figcaption>
+                  <div aria-hidden="true">
+                    {result.items.map((item, k) => (
+                      <span
+                        key={k}
+                        style={{
+                          left: Math.min(94, Math.max(6, item.x * 100)) + "%",
+                          top: Math.min(90, Math.max(10, item.y * 100)) + "%",
+                        }}
+                      >
+                        {k + 1}
+                      </span>
+                    ))}
+                  </div>
+                </figure>
+              )}
+              {result.mode === "scene" && !result.items.length && (
+                <p>
+                  {t(
+                    "The detector covers 80 common categories. Bring the subject closer, or switch to Read text for a screenshot.",
+                    "मॉडल 80 तरह की चीज़ें पहचानता है। पास से फ़ोटो लें या स्क्रीनशॉट के लिए पाठ पढ़ें चुनें।",
+                  )}
+                </p>
               )}
               <div className="row">
                 <button
@@ -511,12 +682,20 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               </div>
             </section>
             {ask}
+            <button
+              onClick={() => {
+                save(null);
+                go("home");
+              }}
+            >
+              {t("Forget this scan", "परिणाम हटाएँ")}
+            </button>
           </>
         ) : (
           <section className="panel">
             <p>
               {t(
-                "Use the camera for one photo, choose from your gallery or try a sample.",
+                "Use your camera or gallery. Keep the subject centered and avoid glare.",
                 "कैमरे से एक फ़ोटो लें, गैलरी से चुनें या नमूना आज़माएँ।",
               )}
             </p>
@@ -564,6 +743,44 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 alt={t("Selected photo", "चुनी गई फ़ोटो")}
               />
             )}
+            <fieldset disabled={busy} className="modes">
+              <legend>{t("Where to analyze", "जाँच कहाँ करें")}</legend>
+              <button
+                aria-pressed={device}
+                onClick={() => {
+                  local(true);
+                  setGemini(false);
+                }}
+              >
+                {t("On device", "डिवाइस पर")}
+              </button>
+              <button
+                aria-pressed={!device && !gemini}
+                onClick={() => {
+                  local(false);
+                  setGemini(false);
+                }}
+              >
+                {t("Sanjaya server", "संजय सर्वर")}
+              </button>
+              {cloud && (
+                <button
+                  aria-pressed={gemini}
+                  onClick={() => {
+                    if (!user) {
+                      go("account");
+                      return;
+                    }
+                    local(false);
+                    setGemini(true);
+                  }}
+                >
+                  {user
+                    ? t("Gemini cloud", "Gemini क्लाउड")
+                    : t("Sign in for Gemini", "Gemini के लिए साइन इन करें")}
+                </button>
+              )}
+            </fieldset>
             <p className="privacy">
               <ShieldCheck />
               {privacy}
@@ -590,6 +807,15 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       </main>
       <footer>
         <div className="wrap bar">
+          {!home && (
+            <button
+              className="navhome"
+              aria-label={t("Go home", "होम पर जाएँ")}
+              onClick={() => go("home")}
+            >
+              <Home />
+            </button>
+          )}
           <button onClick={stop}>
             <Square />
             {t("Stop speech", "आवाज़ रोकें")}
@@ -600,8 +826,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           />
           <small>
             {t(
-              "Indoor prototype only. No navigation. Does not replace emergency services.",
-              "केवल अंदर अभ्यास के लिए। रास्ता नहीं बताता। आपात सेवाओं का विकल्प नहीं है।",
+              "For indoor use. No navigation or emergency dispatch.",
+              "केवल अंदर। रास्ता या आपात सेवाएँ उपलब्ध नहीं हैं।",
             )}
           </small>
         </div>

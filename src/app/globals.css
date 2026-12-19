@@ -566,3 +566,373 @@ html {
     );
   }
 }
+:root {
+  --forest: #063c30;
+  --ink: #112f29;
+  --paper: #f5f6f0;
+  --border: #dbe4dc;
+}
+body {
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+.wrap {
+  width: min(92%, 1020px);
+}
+header {
+  background: #fff;
+}
+.brand {
+  font: 800 1.42rem system-ui;
+  letter-spacing: 0.08em;
+}
+header button:not(.brand) {
+  border-radius: 32px;
+  border-color: #dbe4dc;
+}
+header .profile {
+  max-width: 220px;
+}
+h1,
+h2,
+.splash strong {
+  font-family: system-ui, sans-serif;
+  font-weight: 720;
+  letter-spacing: -0.05em;
+}
+.hero {
+  background: #002919 url(/lens.webp) no-repeat right center;
+  background-size: auto 108%;
+  border-radius: 32px;
+  padding: 38px 44px;
+  box-shadow: 0 10px 25px #10483b14;
+}
+.hero:before {
+  background: linear-gradient(90deg, #053a2a 15%, #002919 48%, transparent 68%);
+}
+.hero h1 {
+  font-size: clamp(2.1rem, 5.1vw, 3.65rem);
+  margin: 10px 0 24px;
+}
+.hero .eyebrow {
+  color: #ffdc90;
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+}
+.glass[aria-pressed="true"] {
+  background: #d9f6da;
+  color: #153e32;
+  border: 0;
+}
+button.glass[aria-pressed="true"]:hover {
+  background: #b2e6c0;
+}
+.section,
+.section span,
+.intro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.section {
+  margin: 24px 0 14px;
+}
+.section h2 {
+  font-size: 1.55rem;
+  margin: 0;
+}
+.section span {
+  font-weight: 550;
+  font-size: 0.94rem;
+  color: #226248;
+}
+.intro {
+  background: #fffbe9;
+  padding: 8px 18px;
+  border-radius: 19px;
+  margin-top: 18px;
+  font-size: 1rem;
+}
+.intro button {
+  background: #ffe19a;
+  border: 0;
+  flex: none;
+}
+.choices {
+  margin: 0 0 16px;
+  gap: 16px;
+}
+.choice {
+  min-height: 202px;
+  box-shadow: 0 3px 10px #16342c08;
+  border-radius: 24px;
+  position: relative;
+  overflow: hidden;
+}
+.badge,
+.round {
+  border-radius: 20px;
+  width: 62px;
+  height: 62px;
+  color: white;
+  background: #146750;
+}
+.text .badge {
+  background: #ffda81;
+  color: #62430d;
+}
+.badge svg {
+  width: 34px;
+  height: 34px;
+}
+.choice strong {
+  font-size: 1.48rem;
+}
+.choice > svg {
+  background: #f4f6ef;
+  border-radius: 50%;
+  padding: 7px;
+  width: 38px;
+  height: 38px;
+}
+.secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.secondary .ask {
+  margin: 0;
+  border-radius: 24px;
+  background: #e2efea;
+  border: 1px solid #cbded3;
+  padding: 21px;
+  gap: 14px;
+}
+.secondary .ask span:nth-child(2) {
+  font-size: 1.22rem;
+}
+.secondary .pocket {
+  background: #e8e9fb;
+  border-color: #dbdcef;
+}
+.pocket .round {
+  background: #52448a;
+}
+.secondary .ask > svg:nth-child(3):not(:last-child) {
+  display: none;
+}
+.secondary .round {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+}
+.secondary small {
+  font-size: 0.98rem;
+}
+.account,
+.panel {
+  max-width: 790px;
+  margin-inline: auto;
+}
+.heading {
+  max-width: 790px;
+  margin: auto;
+}
+.heading h1 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+}
+.account label {
+  margin: 4px 0;
+}
+.account small {
+  font-size: 0.92rem;
+}
+.account [aria-pressed="true"],
+.modes [aria-pressed="true"],
+.panel .row [aria-pressed="true"] {
+  background: var(--forest);
+  color: white;
+}
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin-top: 18px;
+}
+.modes legend {
+  font-size: 1rem;
+  font-weight: 640;
+  margin-bottom: 8px;
+}
+.modes button {
+  flex: auto;
+}
+.inspection {
+  max-height: 400px;
+  overflow: auto;
+  background: #142d23;
+  margin-top: 20px;
+  border-radius: 16px;
+}
+.inspection img {
+  display: block;
+}
+.map {
+  margin: 18px 0;
+}
+.map > div {
+  height: 180px;
+  position: relative;
+  margin-top: 8px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #e0f2e6 33%, #f1f4e7 33% 66%, #e0f2e6 66%);
+}
+.map span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #114038;
+  color: white;
+  border-radius: 50%;
+  width: 30px;
+  line-height: 30px;
+  text-align: center;
+}
+footer {
+  box-shadow: 0 -5px 22px #122e2510;
+}
+footer .bar {
+  gap: 12px;
+  justify-content: center;
+}
+footer small {
+  margin-right: auto;
+}
+@media (max-width: 760px) {
+  header .bar {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  header .brand {
+    font-size: 1rem;
+    margin-right: 0;
+    letter-spacing: 0.045em;
+  }
+  header button:not(.brand) {
+    padding: 4px;
+    font-size: 0.8rem;
+  }
+  header .profile {
+    max-width: 24%;
+    overflow-wrap: anywhere;
+  }
+  .hero {
+    padding: 23px 19px;
+    background-size: 74% auto;
+    background-position: right -52px center;
+    border-radius: 24px;
+  }
+  .hero:before {
+    background: linear-gradient(
+      90deg,
+      #023022 8%,
+      #002919 37%,
+      transparent 66%
+    );
+  }
+  .hero h1 {
+    font-size: clamp(1.85rem, 6.8vw, 2.5rem);
+    max-width: 54%;
+    margin: 9px 0 14px;
+  }
+  .hero .eyebrow {
+    font-size: 0.7rem;
+    letter-spacing: 0.095em;
+  }
+  .hero button {
+    font-size: 0.94rem;
+  }
+  .section {
+    margin: 18px 0 12px;
+  }
+  .section h2 {
+    font-size: 1.3rem;
+  }
+  .section span,
+  .intro {
+    font-size: 0.86rem;
+  }
+  .intro {
+    padding: 8px 10px;
+    margin-top: 10px;
+  }
+  .intro button {
+    font-size: 0.9rem;
+  }
+  .choices,
+  .secondary {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .choice,
+  .secondary .ask {
+    min-height: 0;
+    padding: 15px;
+    gap: 2px 12px;
+    border-radius: 20px;
+  }
+  .badge,
+  .secondary .round {
+    width: 47px;
+    height: 47px;
+    border-radius: 15px;
+  }
+  .badge svg {
+    width: 27px;
+    height: 27px;
+  }
+  .choice strong,
+  .secondary .ask span:nth-child(2) {
+    font-size: 1.08rem;
+  }
+  .choice small,
+  .secondary small {
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+  .choice > svg {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: transparent;
+  }
+  .pocket > svg:last-child {
+    display: block;
+  }
+  footer .bar {
+    gap: 6px;
+  }
+  footer button.navhome {
+    flex: 0 0 50px;
+  }
+  footer button.navhome svg {
+    display: block;
+  }
+  footer small {
+    margin: 0;
+  }
+}
+@media (max-width: 370px) {
+  header .brand {
+    font-size: 0.9rem;
+  }
+  .hero {
+    background-position: right -44px center;
+  }
+  .hero .eyebrow {
+    font-size: 0.6rem;
+  }
+}

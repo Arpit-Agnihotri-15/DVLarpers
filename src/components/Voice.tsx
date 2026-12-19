@@ -100,10 +100,15 @@ export default function Voice({
           t("What is on the table?", "मेज़ पर क्या है?"),
           t("Repeat in Hindi", "फिर से दोहराएँ"),
         ]
-      : [
-          t("What is around me?", "मेरे आसपास क्या है?"),
-          t("Read this label", "यह लेबल पढ़ें"),
-        ];
+      : result?.mode === "text"
+        ? [
+            t("Read again", "फिर से पढ़ें"),
+            t("Which lines have numbers?", "किन पंक्तियों में अंक हैं?"),
+          ]
+        : [
+            t("What is around me?", "मेरे आसपास क्या है?"),
+            t("Read this label", "यह लेबल पढ़ें"),
+          ];
   return (
     <div className="voice">
       <h2>{t("Ask Sanjaya", "संजय से पूछें")}</h2>

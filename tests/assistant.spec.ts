@@ -24,7 +24,7 @@ test("real inference, changed scene, exact OCR, blank images and bad uploads", a
     });
   const a = await (await send(scene)).json();
   expect(a.objects).toEqual(
-    expect.arrayContaining(["bottle", "chair", "dining table"]),
+    expect.arrayContaining(["bottle", "cup", "chair", "dining table"]),
   );
   expect(answer("where is the bottle?", a, false)).toContain("right");
   expect(answer("what is on the table?", a, false)).toContain("bottle");
@@ -100,6 +100,7 @@ test("network error, retry and SOS interrupts pending analysis", async ({
   await open(p);
   await p.locator(".text").click();
   await p.route("**/api/analyze", (r) => r.abort(), { times: 1 });
+  await button(p, "Sanjaya server").click();
   await sample(p);
   await expect(p.getByText(/Couldn’t analyze/)).toBeVisible();
   await p.route(
@@ -218,7 +219,7 @@ test("camera file control, consent boundary, unavailable Hindi voice and persist
   await button(p, "हिन्दी").click();
   await button(p, "फ़ोटो जाँचें").click();
   await expect(p.getByText(/हिंदी आवाज़ उपलब्ध नहीं/)).toBeVisible();
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(0);
   await button(p, "होम").click();
   await button(p, "आवाज़ चालू").click();
   await p.reload();
@@ -242,9 +243,10 @@ test("unclear transcription and missing speech API expose text and recovery", as
     }),
   );
   await p.locator(".text").click();
+  await button(p, "Sanjaya server").click();
   await sample(p);
   await expect(p.locator(".result")).toHaveText("[unclear] ml");
-  await expect(p.getByText(/Some details are unclear/)).toBeVisible();
+  await expect(p.getByText(/Some details are uncertain/)).toBeVisible();
   await button(p, "Play again").click();
   await expect(p.getByText(/Speech unavailable/)).toBeVisible();
   await button(p, "Another photo").click();

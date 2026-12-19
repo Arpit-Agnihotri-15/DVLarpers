@@ -1,0 +1,16 @@
+// Deployed only to Supabase Edge. The build replaces the digest placeholder.
+const digest="__SERVER_TOKEN_DIGEST__"
+Deno.serve(async req=>{
+const fail=(status:number)=>new Response(null,{status})
+if(req.method!=="POST")return fail(405)
+const key=req.headers.get("x-registration")||""
+const actual=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key))
+if(Array.from(new Uint8Array(actual),b=>b.toString(16).padStart(2,"0")).join("")!==digest)return fail(403)
+try{
+const {username,password}=await req.json()
+if(typeof username!=='string'||!/^[a-z][a-z0-9_]{3,23}$/.test(username)||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>72)return fail(400)
+const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const response=await fetch(Deno.env.get('SUPABASE_URL')+'/auth/v1/admin/users',{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({email:username+'@accounts.sanjaya.invalid',password,email_confirm:true})})
+return fail(response.ok?201:response.status===422?409:503)
+}catch{return fail(400)}
+})
