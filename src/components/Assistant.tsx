@@ -1,0 +1,611 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Camera,
+  ChevronRight,
+  Copy,
+  ImagePlus,
+  Languages,
+  Mic,
+  ScanEye,
+  ScanText,
+  Settings,
+  ShieldCheck,
+  Square,
+  Volume2,
+  VolumeX,
+  AudioLines,
+  Images,
+  BookOpen,
+  RotateCw,
+} from "lucide-react";
+import { output, position, Result } from "../services/lens";
+import Account from "./Account";
+import Sos from "./Sos";
+import Voice from "./Voice";
+type Mode = "scene" | "text";
+type Screen = Mode | "home" | "settings" | "voice" | "guide";
+async function prepare(file: File) {
+  if (file.size > 25000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
+    throw Error();
+  const img = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas"),
+      ratio = Math.min(1, 1800 / Math.max(img.width, img.height));
+    canvas.width = Math.round(img.width * ratio);
+    canvas.height = Math.round(img.height * ratio);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((ok, no) =>
+      canvas.toBlob((b) => (b ? ok(b) : no()), "image/jpeg", 0.92),
+    );
+  } finally {
+    img.close();
+  }
+}
+export default function Assistant({ cloud }: { cloud: boolean }) {
+  const [h, language] = useState(false),
+    [auto, audio] = useState(true),
+    [ready, init] = useState(false),
+    [screen, show] = useState<Screen>("home"),
+    [file, select] = useState<Blob | null>(null),
+    [url, preview] = useState(""),
+    [busy, loading] = useState(false),
+    [result, save] = useState<Result | null>(null),
+    [status, notify] = useState(""),
+    [voiceError, warn] = useState(""),
+    [contact, name] = useState("Asha"),
+    [version, resetVoice] = useState(0);
+  const request = useRef<AbortController | null>(null),
+    seq = useRef(0),
+    main = useRef<HTMLElement>(null),
+    speech = useRef(0);
+  const t = (en: string, hi: string) => (h ? hi : en);
+  const title = {
+    home: t("How can I help?", "मैं कैसे मदद करूँ?"),
+    scene: t("Describe surroundings", "आसपास का वर्णन"),
+    text: t("Read text", "पाठ पढ़ें"),
+    settings: t("Settings", "सेटिंग्स"),
+    voice: t("Context Lens", "कॉन्टेक्स्ट लेंस"),
+    guide: t("Welcome to Sanjaya", "संजय में स्वागत है"),
+  };
+  const privacy =
+    t(
+      "Only Analyze photo uploads your image to this server. ",
+      "केवल फ़ोटो जाँचें दबाने पर फ़ोटो सर्वर को भेजी जाएगी। ",
+    ) +
+    (cloud
+      ? t("Gemini also receives it.", "इसे Gemini को भी भेजा जाएगा।")
+      : t(
+          "Analysis runs here without a cloud AI service.",
+          "जाँच इसी सर्वर पर होती है।",
+        ));
+  const guide = (
+    <>
+      <p>
+        {t(
+          "Use a camera photo, gallery image or sample to hear what’s around you or read a label. Use a screen reader or turn on automatic speech.",
+          "कैमरा, गैलरी या नमूने से आसपास का वर्णन या लेबल सुनें। स्क्रीन रीडर या अपने आप बोलने का विकल्प चुनें।",
+        )}
+      </p>
+      <p>{privacy}</p>
+      <p>
+        {t(
+          "Demo SOS lets you practice asking for help. Location is optional and stays on this screen. No message is sent.",
+          "डेमो SOS में सहायता माँगने का अभ्यास करें। स्थान वैकल्पिक है और यहीं रहता है। कोई संदेश नहीं भेजा जाता।",
+        )}
+      </p>
+    </>
+  );
+  useEffect(() => {
+    try {
+      language(localStorage.lang === "hi");
+      audio(localStorage.auto !== "off");
+      if (!localStorage.visited) {
+        show("guide");
+        localStorage.visited = "yes";
+      }
+    } catch {
+      show("guide");
+    }
+    if (
+      location.hash.includes("access_token") ||
+      location.hash.includes("error")
+    )
+      show("settings");
+    init(true);
+    window.speechSynthesis?.getVoices();
+    return () => window.speechSynthesis?.cancel();
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = h ? "hi" : "en";
+  }, [h]);
+  useEffect(() => {
+    if (ready) {
+      main.current?.focus();
+      window.scrollTo(0, 0);
+    }
+  }, [screen, ready, result]);
+  useEffect(() => {
+    if (!file) {
+      preview("");
+      return;
+    }
+    const src = URL.createObjectURL(file);
+    preview(src);
+    return () => URL.revokeObjectURL(src);
+  }, [file]);
+  function stop() {
+    speech.current++;
+    window.speechSynthesis?.cancel();
+    warn("");
+  }
+  function say(text: string, hi = h, manual = false) {
+    stop();
+    if (!manual && !auto) return;
+    const id = speech.current;
+    const fail = () => {
+      if (speech.current === id)
+        warn(
+          t(
+            "Speech unavailable. Read the text or try Play again.",
+            "आवाज़ उपलब्ध नहीं है। पाठ पढ़ें या फिर सुनें।",
+          ),
+        );
+    };
+    const synth = window.speechSynthesis;
+    if (!synth) return fail();
+    const voices = synth.getVoices(),
+      voice = voices.find((v) => v.lang.startsWith(hi ? "hi" : "en"));
+    if (hi && !voice && voices.length) {
+      warn(
+        t(
+          "No Hindi voice installed. Text is available.",
+          "हिंदी आवाज़ उपलब्ध नहीं है। पाठ पढ़ सकते हैं।",
+        ),
+      );
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = hi ? "hi-IN" : "en-IN";
+    if (voice) u.voice = voice;
+    u.onerror = fail;
+    try {
+      synth.speak(u);
+    } catch {
+      fail();
+    }
+  }
+  function interrupt() {
+    seq.current++;
+    request.current?.abort();
+    request.current = null;
+    stop();
+    resetVoice((v) => v + 1);
+    if (busy) {
+      loading(false);
+      notify(t("Analysis canceled.", "जाँच रद्द हुई।"));
+    }
+  }
+  function go(s: Screen) {
+    interrupt();
+    select(null);
+    notify("");
+    show(s);
+    if (s === "scene" || s === "text") save(null);
+  }
+  function toggle() {
+    stop();
+    audio(!auto);
+    try {
+      localStorage.auto = auto ? "off" : "on";
+    } catch {
+      notify(t("Preferences are temporary.", "सेटिंग्स अस्थायी हैं।"));
+    }
+  }
+  async function choose(source: File | string) {
+    interrupt();
+    const id = seq.current;
+    select(null);
+    notify(t("Preparing photo…", "फ़ोटो तैयार हो रही है…"));
+    try {
+      const image =
+        typeof source === "string"
+          ? await fetch(source).then((r) => {
+              if (!r.ok) throw Error();
+              return r.blob();
+            })
+          : await prepare(source);
+      if (seq.current === id) {
+        select(image);
+        notify(t("Photo ready.", "फ़ोटो तैयार है।"));
+      }
+    } catch {
+      if (seq.current === id)
+        notify(
+          t(
+            "Choose a readable JPEG, WebP or PNG under 25 MB.",
+            "25 MB से छोटी JPEG, WebP या PNG फ़ोटो चुनें।",
+          ),
+        );
+    }
+  }
+  async function analyze() {
+    if (!file || busy) return;
+    interrupt();
+    const id = seq.current,
+      controller = (request.current = new AbortController());
+    const data = new FormData();
+    data.set(
+      "image",
+      file,
+      file.type === "image/png" ? "image.png" : "image.jpg",
+    );
+    data.set("mode", screen);
+    loading(true);
+    notify(t("Analyzing photo…", "फ़ोटो की जाँच हो रही है…"));
+    const timer = setTimeout(() => controller.abort(), 40000);
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        body: data,
+        signal: controller.signal,
+      });
+      if (!res.ok) throw Error();
+      const r: Result = await res.json();
+      if (seq.current !== id) return;
+      save(r);
+      select(null);
+      notify("");
+      const s = output(r, h);
+      say(s, r.mode === "text" && r.text ? /[\u0900-\u097f]/.test(s) : h);
+    } catch {
+      if (seq.current === id)
+        notify(
+          t(
+            "Couldn’t analyze the photo. Check your connection and try again.",
+            "फ़ोटो की जाँच नहीं हुई। कनेक्शन जाँचें और फिर कोशिश करें।",
+          ),
+        );
+    } finally {
+      clearTimeout(timer);
+      if (seq.current === id) loading(false);
+    }
+  }
+  const speechToggle = (
+    <button aria-pressed={auto} onClick={toggle}>
+      {auto ? <Volume2 /> : <VolumeX />}
+      {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
+    </button>
+  );
+  const ask = (
+    <button className="ask" onClick={() => go("voice")}>
+      <span className="round">
+        <Mic />
+      </span>
+      <span>
+        {t("Ask Sanjaya", "संजय से पूछें")}
+        <small>
+          {t("Use your voice or type a question", "बोलकर या लिखकर सवाल पूछें")}
+        </small>
+      </span>
+      <AudioLines />
+      <ChevronRight />
+    </button>
+  );
+  const home = screen === "home";
+  return (
+    <>
+      {!ready && (
+        <div className="splash">
+          <img src="/mark.svg" alt="" />
+          <strong>SANJAYA</strong>See More. Understand Better. Live
+          Independently.
+        </div>
+      )}
+      <header>
+        <div className="wrap bar">
+          <button className="brand" onClick={() => go("home")}>
+            <img src="/mark.svg" alt="" />
+            SANJAYA
+          </button>
+          <button
+            lang={h ? "en" : "hi"}
+            onClick={() => {
+              interrupt();
+              notify("");
+              language(!h);
+              try {
+                localStorage.lang = h ? "en" : "hi";
+              } catch {
+                notify(t("Language is temporary.", "भाषा अस्थायी है।"));
+              }
+            }}
+          >
+            <Languages />
+            {h ? "English" : "हिन्दी"}
+          </button>
+          <button onClick={() => go("settings")}>
+            <Settings />
+            {title.settings}
+          </button>
+        </div>
+      </header>
+      <main className="wrap" tabIndex={-1} ref={main} aria-labelledby="title">
+        {!home && screen !== "guide" && (
+          <button className="back" onClick={() => go("home")}>
+            <ArrowLeft />
+            {t("Home", "होम")}
+          </button>
+        )}
+        <div className={home || screen === "guide" ? "hero" : "heading"}>
+          {(home || screen === "guide") && (
+            <span className="eyebrow">
+              {t("Your visual assistant", "आपका दृश्य सहायक")}
+            </span>
+          )}
+          <h1 id="title">{title[screen]}</h1>
+          {home && (
+            <button className="glass" onClick={toggle}>
+              {auto ? <Volume2 /> : <VolumeX />}
+              {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
+            </button>
+          )}
+        </div>
+        {home ? (
+          <>
+            <div className="choices">
+              {(["scene", "text"] as const).map((m, i) => (
+                <button key={m} className={"choice " + m} onClick={() => go(m)}>
+                  <span className="badge">
+                    {i ? <ScanText /> : <ScanEye />}
+                  </span>
+                  <ArrowUpRight />
+                  <strong>{title[m]}</strong>
+                  <small>
+                    {i
+                      ? t(
+                          "Hear signs, labels and printed words.",
+                          "संकेत, लेबल और छपे शब्द सुनें।",
+                        )
+                      : t(
+                          "Identify objects and where they are.",
+                          "वस्तुएँ और उनकी जगह जानें।",
+                        )}
+                  </small>
+                </button>
+              ))}
+            </div>
+            {ask}
+            <div className="row">
+              {result && (
+                <button
+                  onClick={() => {
+                    show(result.mode);
+                    notify("");
+                  }}
+                >
+                  <RotateCw />
+                  {t("Last result", "पिछला परिणाम")}
+                </button>
+              )}
+              <button className="back" onClick={() => go("guide")}>
+                <BookOpen />
+                {t("How it works", "कैसे काम करता है")}
+              </button>
+            </div>
+          </>
+        ) : screen === "guide" || screen === "settings" ? (
+          <section className="panel">
+            {screen === "guide" && (
+              <button className="primary wide" onClick={() => go("home")}>
+                {t("Get started", "शुरू करें")}
+                <ChevronRight />
+              </button>
+            )}
+            {guide}
+            {speechToggle}
+            {screen === "settings" && (
+              <>
+                <label>
+                  {t(
+                    "Fictional contact alias (this session only)",
+                    "काल्पनिक नाम (केवल इस सत्र में)",
+                  )}
+                  <input
+                    value={contact}
+                    onChange={(e) => name(e.target.value)}
+                    maxLength={32}
+                  />
+                </label>
+                <button
+                  onClick={() => {
+                    save(null);
+                    name("Asha");
+                    stop();
+                    notify(t("Cleared.", "हटा दिया गया।"));
+                  }}
+                >
+                  {t("Clear last result and alias", "पिछला परिणाम और नाम हटाएँ")}
+                </button>
+                <Account h={h} />
+              </>
+            )}
+          </section>
+        ) : screen === "voice" ? (
+          <section className="panel">
+            <Voice key={version} {...{ h, result, say, stop }} open={go} />
+          </section>
+        ) : result ? (
+          <>
+            <section className="panel">
+              <span className="eyebrow">
+                {result.provider} · {t("Last photo", "पिछली फ़ोटो")}
+              </span>
+              {result.unclear && (
+                <p>
+                  {t(
+                    "Some details are unclear. Try a brighter photo.",
+                    "कुछ विवरण स्पष्ट नहीं हैं। अधिक रोशनी में फिर कोशिश करें।",
+                  )}
+                </p>
+              )}
+              <p className="result" role="status" dir="auto">
+                {output(result, h)}
+              </p>
+              {result.mode === "scene" && (
+                <ul>
+                  {result.items.map((i, k) => (
+                    <li key={k}>
+                      {position(i, h)}{" "}
+                      {i.score !== undefined &&
+                        " · " + Math.round(i.score * 100) + "%"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="row">
+                <button
+                  className="primary"
+                  onClick={() =>
+                    say(
+                      output(result, h),
+                      result.mode === "text" && result.text
+                        ? /[\u0900-\u097f]/.test(result.text)
+                        : h,
+                      true,
+                    )
+                  }
+                >
+                  <Volume2 />
+                  {t("Play again", "फिर सुनें")}
+                </button>
+                {result.mode === "text" && result.text && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(result.text);
+                        notify(t("Copied", "कॉपी हुआ"));
+                      } catch {
+                        notify(
+                          t(
+                            "Select the text and copy manually.",
+                            "पाठ चुनकर कॉपी करें।",
+                          ),
+                        );
+                      }
+                    }}
+                  >
+                    <Copy />
+                    {t("Copy text", "कॉपी करें")}
+                  </button>
+                )}
+                <button onClick={() => go(screen)}>
+                  <RotateCw />
+                  {t("Another photo", "नई फ़ोटो")}
+                </button>
+              </div>
+            </section>
+            {ask}
+          </>
+        ) : (
+          <section className="panel">
+            <p>
+              {t(
+                "Use the camera for one photo, choose from your gallery or try a sample.",
+                "कैमरे से एक फ़ोटो लें, गैलरी से चुनें या नमूना आज़माएँ।",
+              )}
+            </p>
+            <div className="row">
+              {[true, false].map((camera) => (
+                <label key={String(camera)} className="picker">
+                  <input
+                    type="file"
+                    disabled={busy}
+                    accept="image/jpeg,image/png,image/webp"
+                    capture={camera ? "environment" : undefined}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) choose(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  {camera ? (
+                    <>
+                      <Camera />
+                      {t("Camera", "कैमरा")}
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus />
+                      {t("Gallery", "गैलरी")}
+                    </>
+                  )}
+                </label>
+              ))}
+              <button
+                disabled={busy}
+                onClick={() =>
+                  choose(screen === "scene" ? "/scene.jpg" : "/label.png")
+                }
+              >
+                <Images />
+                {t("Try sample", "नमूना आज़माएँ")}
+              </button>
+            </div>
+            {url && (
+              <img
+                className="preview"
+                src={url}
+                alt={t("Selected photo", "चुनी गई फ़ोटो")}
+              />
+            )}
+            <p className="privacy">
+              <ShieldCheck />
+              {privacy}
+            </p>
+            {busy ? (
+              <button onClick={interrupt} className="wide">
+                <RotateCw className="spin" />
+                {t("Cancel analysis", "जाँच रद्द करें")}
+              </button>
+            ) : (
+              <button
+                className="wide primary"
+                disabled={!file}
+                onClick={analyze}
+              >
+                {t("Analyze photo", "फ़ोटो जाँचें")}
+              </button>
+            )}
+          </section>
+        )}
+        <div role="status" className="status">
+          {[status,voiceError].filter(Boolean).join(' ')}
+        </div>
+      </main>
+      <footer>
+        <div className="wrap bar">
+          <button onClick={stop}>
+            <Square />
+            {t("Stop speech", "आवाज़ रोकें")}
+          </button>
+          <Sos
+            {...{ h, interrupt, say, stop }}
+            contact={contact.trim() || "Asha"}
+          />
+          <small>
+            {t(
+              "Indoor prototype only. No navigation. Does not replace emergency services.",
+              "केवल अंदर अभ्यास के लिए। रास्ता नहीं बताता। आपात सेवाओं का विकल्प नहीं है।",
+            )}
+          </small>
+        </div>
+      </footer>
+    </>
+  );
+}

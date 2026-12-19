@@ -1,0 +1,13 @@
+<svg viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+<defs><path id="fir" d="M0 0l-12 29 6-3-13 25 9-3-16 28 12-5-19 32 29-5v17h8V98l29 5-19-32 12 5-16-28 9 3-13-25 6 3z"/>
+<g id="pines"><use href="#fir" transform="translate(0 20) scale(.8)"/><use href="#fir" x="27"/><use href="#fir" transform="translate(58 30) scale(.7)"/></g></defs>
+<g stroke="#eac472" fill="none" opacity=".22"><circle cx="396" cy="120" r="97"/><circle cx="396" cy="120" r="118"/><circle cx="396" cy="120" r="140"/></g>
+<circle cx="396" cy="120" r="74" fill="#f5c76c"/>
+<path fill="#87ab89" d="M0 243Q140 123 220 149T344 139T487 103T600 66V280H0"/>
+<path fill="#548871" d="M0 229Q150 130 314 171T600 99V280H0"/>
+<path fill="#306d58" d="M0 250Q170 246 300 209T600 139V280H0"/>
+<path fill="#1b5747" d="M0 258Q125 193 234 211T600 243V280H0"/>
+<g fill="#0a392f"><path d="M175 280Q384 248 600 183V280Z"/>
+<use href="#pines" transform="translate(508 104) scale(1.12)"/><use href="#fir" transform="translate(580 32) scale(1.7)"/><use href="#pines" transform="translate(453 162) scale(.74)"/><use href="#pines" transform="translate(375 204) scale(.46)"/><use href="#pines" transform="translate(316 224) scale(.34)"/></g>
+<g stroke="#fff2c9" stroke-width="3" stroke-linecap="round" fill="none"><path d="M210 71q10-3 16 5 4-9 14-10M255 97q7-2 12 4 3-7 10-8M257 42q6-2 10 3 3-6 9-7"/></g>
+</svg>
