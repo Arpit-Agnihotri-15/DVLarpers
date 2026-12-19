@@ -24,6 +24,12 @@
   <a href="#local-development"><img src="docs/assets/framework.svg" alt="Next.js 16"></a>
 </p>
 
+## Android 3.0
+
+Use the [Android guide](docs/APK_PLAN.md) for native offline detection, speech, gallery, English and Hindi OCR, and barcode scanning. The APK and bundle are signed separately from the public source. The web app provides additional tools including PDFs, account controls, Ask Sanjaya and simulated SOS.
+
+[Demo script](docs/DEMO_SCRIPT.md) · [Narrated video](docs/Sanjaya-demo.mp4) · [Measurements](docs/PERFORMANCE.md)
+
 ## Try the new workflows
 
 - **Read text** → select a PDF or up to ten page images. Search a phrase, mark a section, download the text or ask “read page 2”.
