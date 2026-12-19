@@ -2,14 +2,19 @@ import { useState, useEffect, useRef } from "react";
 import { Camera, ScanText, ScanBarcode, Palette, ZoomIn } from "lucide-react";
 export default function Tools({
   h,
+  items,
+  setItems,
   say,
   stop,
 }: {
   h: boolean;
+  items: Map<string, string>;
+  setItems: (v: Map<string, string>) => void;
   say: (s: string) => void;
   stop: () => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
+  const [code, identify] = useState("");
   const [zoom, set] = useState(1),
     [label, show] = useState(""),
     [source, url] = useState(""),
@@ -120,6 +125,7 @@ export default function Tools({
     const id = ++run.current;
     job.current?.abort();
     const task = (job.current = new AbortController());
+    identify("");
     wait(true);
     stop();
     show(read ? t("Reading…", "पढ़ रहे हैं…") : t("Scanning…", "जाँच जारी है…"));
@@ -141,9 +147,13 @@ export default function Tools({
               );
       } else {
         const { barcode } = await import("../services/barcode");
-        text =
-          t("Code contents: ", "कोड में लिखा है: ") +
-          (await barcode(image, task.signal)).slice(0, 1000);
+        const raw = await barcode(image, task.signal);
+        if (id !== run.current) return;
+        identify(raw);
+        const name = items.get(raw);
+        text = name
+          ? t("Your label for this code is ", "इस कोड का आपका नाम है ") + name
+          : t("Code contents: ", "कोड में लिखा है: ") + raw.slice(0, 1000);
       }
       if (id === run.current) output(text);
     } catch {
@@ -171,6 +181,31 @@ export default function Tools({
           "इसी डिवाइस पर फ़ोटो जाँचें। रंग या बारकोड बीच में रखें। लिंक अपने आप नहीं खुलते।",
         )}
       </p>
+      {items.size > 0 && (
+        <details>
+          <summary>
+            {t("My items", "मेरी वस्तुएँ")} ({items.size})
+          </summary>
+          {Array.from(items, ([key, value]) => (
+            <div key={key}>
+              <button
+                onClick={() => {
+                  const next = new Map(items);
+                  next.delete(key);
+                  setItems(next);
+                  if (code === key) {
+                    identify("");
+                    show("");
+                    stop();
+                  }
+                }}
+              >
+                {t("Forget ", "हटाएँ ") + value}
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="row">
         {[true, false].map((camera) => (
           <label key={String(camera)} className="picker">
@@ -182,6 +217,7 @@ export default function Tools({
               capture={camera ? "environment" : undefined}
               onChange={(e) => {
                 stop();
+                identify("");
                 show("");
                 wait(false);
                 set(1);
@@ -236,6 +272,7 @@ export default function Tools({
                 job.current?.abort();
                 run.current++;
                 wait(false);
+                identify("");
                 show("");
               }}
             >
@@ -243,6 +280,40 @@ export default function Tools({
             </button>
           )}
           <p role="status">{label}</p>
+          {code && (
+            <form
+              key={code}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = String(
+                  new FormData(e.currentTarget).get("item") || "",
+                ).trim();
+                if (name) {
+                  setItems(new Map(items).set(code, name));
+                  output(t("Label saved. ", "नाम सहेजा गया। ") + name);
+                }
+              }}
+            >
+              <label>
+                {t("Item name", "वस्तु का नाम")}
+                <input
+                  name="item"
+                  required
+                  maxLength={60}
+                  defaultValue={items.get(code) || ""}
+                />
+              </label>
+              <p>
+                {t(
+                  "Saved in memory until refresh or sign-out. All items with the same code share this name.",
+                  "रीफ़्रेश या साइन आउट तक ही सहेजा जाता है। एक कोड वाली सभी वस्तुओं का नाम समान होगा।",
+                )}
+              </p>
+              <button type="submit">
+                {t("Name this code", "कोड का नाम रखें")}
+              </button>
+            </form>
+          )}
           <div className="inspection">
             <img
               ref={photo}

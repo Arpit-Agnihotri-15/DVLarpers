@@ -96,6 +96,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     [paused, pause] = useState(false);
   const last = useRef("");
   const [compare, baseline] = useState<Result | null>(null);
+  const [items, setItems] = useState(new Map<string, string>());
   const owner = user?.id || "guest";
   const storageKey = "sj-memory-" + owner;
   function change(v: Options) {
@@ -206,6 +207,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     }
   }
   function profile(u: Profile | null) {
+    setItems(new Map());
     update(u);
     if (!u) {
       last.current = "";
@@ -246,6 +248,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     }
     account("session")
       .then((u) => {
+        setItems(new Map());
         update(u);
         if (location.search.includes("auth=")) {
           show("account");
@@ -515,6 +518,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         controller.signal.throwIfAborted();
       } else {
         if (gemini && !(await account("session"))) {
+          setItems(new Map());
           update(null);
           local(true);
           setGemini(false);
@@ -804,7 +808,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         ) : screen === "setup" ? (
           <PreferencesPanel {...settings} setup />
         ) : screen === "tools" ? (
-          <Tools key={version} {...{ h, say, stop }} />
+          <Tools key={owner + version} {...{ h, say, stop, items, setItems }} />
         ) : screen === "account" ? (
           <Account
             {...{ h, user, apply }}

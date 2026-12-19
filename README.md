@@ -28,6 +28,7 @@
 
 - **Read text** → select a PDF or up to ten page images. Search a phrase, mark a section, download the text or ask “read page 2”.
 - **Describe** → analyze a scene and select **Use for comparison**. Analyze another photo and ask to compare detected counts.
+- **Pocket tools** → scan a code, give it a name and scan it again to hear the name. Names stay in memory for this session. Identical codes share the same label.
 - **Activity** → tag a note, bookmark it or protect it with a passphrase. Locks cover the saved copy only. The original scan, downloads and spoken output remain accessible. There is no passphrase recovery.
 - **Settings** → save an offline backup while online. Open the tools you need before disconnecting. Browser storage limits can evict files.
 

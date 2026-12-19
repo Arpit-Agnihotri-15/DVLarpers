@@ -33,6 +33,19 @@ test("Pocket OCR and inverted rotated QR on the same screen", async ({
   await expect(p.locator(".pocketPanel [role=status]")).toContainText(
     "sanjaya-dvlarpers",
   );
+  await p.getByLabel("Item name").fill("Blue folder");
+  await click(p, "Name this code");
+  await input.setInputFiles("docs/phone.png");
+  await click(p, "Scan code");
+  await expect(p.locator(".pocketPanel [role=status]")).toContainText(
+    "Your label for this code is Blue folder",
+  );
+  await p.locator(".pocketPanel summary").first().click();
+  await click(p, "Forget Blue folder");
+  await click(p, "Scan code");
+  await expect(p.locator(".pocketPanel [role=status]")).toContainText(
+    "sanjaya-dvlarpers",
+  );
 });
 test("Ask without an image, follow up and confirm online lookup", async ({
   page: p,
