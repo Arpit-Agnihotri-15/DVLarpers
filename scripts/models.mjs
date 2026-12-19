@@ -18,6 +18,19 @@ if (!valid(await readFile(target).catch(() => ""))) {
   if (!valid(data)) throw Error("YOLOX weight integrity mismatch");
   await writeFile(target, data);
 }
+const nano = dir + "nano.onnx";
+const hash = (d) =>
+  createHash("sha256").update(d).digest("hex") ===
+  "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d";
+if (!hash(await readFile(nano).catch(() => ""))) {
+  const result = await fetch(
+    "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+    { signal: AbortSignal.timeout(120000) },
+  );
+  const bytes = Buffer.from(await result.arrayBuffer());
+  if (!result.ok || !hash(bytes)) throw Error("YOLOX Nano checksum failed");
+  await writeFile(nano, bytes);
+}
 for (const file of [
   "ort.wasm.min.mjs",
   "ort-wasm-simd-threaded.mjs",
@@ -27,10 +40,7 @@ for (const file of [
 for (const lang of ["eng", "hin"]) {
   const file = lang + ".traineddata.gz";
   await copyFile(
-    "node_modules/@tesseract.js-data/" +
-      lang +
-      (lang === "eng" ? "/4.0.0/" : "/4.0.0_best_int/") +
-      file,
+    "node_modules/@tesseract.js-data/" + lang + "/4.0.0_best_int/" + file,
     dir + file,
   );
 }

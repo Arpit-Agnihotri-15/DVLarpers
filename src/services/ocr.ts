@@ -84,7 +84,12 @@ export async function transcribe(
         quality,
         weak: quality < 80 || text.includes("[unclear]"),
       });
-    if (quality >= 91 && text && !text.includes("[unclear]") && text.length > 6)
+    if (
+      quality >= 91 &&
+      text &&
+      !text.includes("[unclear]") &&
+      (text.length > 6 || (line && quality >= 94 && text.length >= 3))
+    )
       break;
   }
   const best = candidates.sort((a, b) => b.quality - a.quality)[0];

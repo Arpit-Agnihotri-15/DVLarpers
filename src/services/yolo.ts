@@ -27,30 +27,38 @@ function overlap(a: Box, b: Box) {
 export async function infer(
   session: InferenceSession,
   TensorClass: typeof Tensor,
-  rgb: Uint8Array,
+  rgb: Uint8Array | Uint8ClampedArray,
   w: number,
   h: number,
   flip = false,
+  size = 640,
 ) {
-  const data = new Float32Array(3 * 640 * 640).fill(114);
+  const plane = size * size,
+    channels = rgb.length === w * h * 4 ? 4 : 3;
+  const data = new Float32Array(3 * plane).fill(114);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const k = y * 640 + x,
-        j = (y * w + (flip ? w - 1 - x : x)) * 3;
+      const k = y * size + x,
+        j = (y * w + (flip ? w - 1 - x : x)) * channels;
       data[k] = rgb[j + 2];
-      data[k + 409600] = rgb[j + 1];
-      data[k + 819200] = rgb[j];
+      data[k + plane] = rgb[j + 1];
+      data[k + 2 * plane] = rgb[j];
     }
   const result = await session.run({
-    [session.inputNames[0]]: new TensorClass("float32", data, [1, 3, 640, 640]),
+    [session.inputNames[0]]: new TensorClass("float32", data, [
+      1,
+      3,
+      size,
+      size,
+    ]),
   });
   const arr = result[session.outputNames[0]].data as Float32Array;
   const boxes: Box[] = [],
     names = labels();
   let n = 0;
   for (const stride of [8, 16, 32])
-    for (let iy = 0; iy < 640 / stride; iy++)
-      for (let ix = 0; ix < 640 / stride; ix++, n += 85) {
+    for (let iy = 0; iy < size / stride; iy++)
+      for (let ix = 0; ix < size / stride; ix++, n += 85) {
         if (arr[n + 4] < 0.25) continue;
         let best = 5;
         for (let j = 6; j < 85; j++) if (arr[n + j] > arr[n + best]) best = j;

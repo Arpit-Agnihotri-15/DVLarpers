@@ -29,7 +29,11 @@ test("Live camera uses real local inference, speaks once, stops on SOS and handl
       w.track = stream.getVideoTracks()[0];
       const timer = setInterval(() => {
         if (!stream.active) clearInterval(timer);
-        else ctx.drawImage(img, 0, 0, 800, 540);
+        else {
+          if (Reflect.get(window, "mirror"))
+            ctx.setTransform(-1, 0, 0, 1, 800, 0);
+          ctx.drawImage(img, 0, 0, 800, 540);
+        }
       }, 120);
       return stream;
     };
@@ -60,6 +64,22 @@ test("Live camera uses real local inference, speaks once, stops on SOS and handl
         ).length,
     ),
   ).toBe(1);
+  if (!process.env.PEOPLE) {
+    await expect(p.locator(".live .answer")).toContainText("chair on the left");
+    await p.evaluate(() => Reflect.set(window, "mirror", true));
+    await expect(p.locator(".live .answer")).toContainText(
+      "chair on the right",
+    );
+    await expect
+      .poll(() =>
+        p.evaluate(() =>
+          Reflect.get(window, "spoken").some((s: string) =>
+            s.includes("chair on the right"),
+          ),
+        ),
+      )
+      .toBeTruthy();
+  }
   await click("Demo SOS");
   expect(await p.evaluate(() => Reflect.get(window, "track").readyState)).toBe(
     "ended",

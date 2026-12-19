@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { Video, Square, SwitchCamera, Volume2 } from "lucide-react";
 import { position, type Item } from "../services/lens";
+import { frame, warm } from "../services/vision";
 import { agree, infer } from "../services/yolo";
 type Boxes = Awaited<ReturnType<typeof infer>>;
 export function report(items: Item[], h: boolean) {
@@ -18,6 +19,7 @@ export function report(items: Item[], h: boolean) {
     .join(", ");
 }
 export default function Live({
+  controls,
   h,
   say,
   stop,
@@ -25,6 +27,7 @@ export default function Live({
   quality,
   auto,
 }: {
+  controls: React.ReactNode;
   h: boolean;
   say: (s: string, hi?: boolean, manual?: boolean) => void;
   stop: () => void;
@@ -42,6 +45,7 @@ export default function Live({
     [boxes, draw] = useState<Boxes>([]),
     [selfie, face] = useState(front),
     [people, filter] = useState(false);
+  const changed = useRef(0);
   const only = useRef(false),
     speak = useRef(say);
   useEffect(() => {
@@ -62,6 +66,7 @@ export default function Live({
     status(reason);
   }
   useEffect(() => {
+    warm();
     function hide() {
       if (document.hidden) end();
     }
@@ -86,7 +91,8 @@ export default function Live({
       const media = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: selfie ? "user" : "environment" },
-          width: { ideal: quality },
+          width: { ideal: Math.min(quality, 960) },
+          frameRate: { ideal: 20, max: 30 },
         },
         audio: false,
       });
@@ -103,7 +109,9 @@ export default function Live({
       await v.play();
       if (!current()) return;
       status(t("Loading detector on this device…", "मॉडल लोड हो रहा है…"));
-      const { frame } = await import("../services/private");
+      const canvas = document.createElement("canvas");
+      let lastFrame = -1,
+        revision = changed.current;
       let previous: Boxes = [],
         last = "",
         time = 0,
@@ -111,12 +119,23 @@ export default function Live({
       async function tick() {
         if (!current()) return;
         try {
-          const found = await frame(v);
+          if (v.readyState < 2 || v.currentTime === lastFrame) {
+            timer.current = window.setTimeout(tick, 50);
+            return;
+          }
+          lastFrame = v.currentTime;
+          const stamp = performance.now();
+          const found = await frame(v, canvas);
           if (!current()) return;
           const stable = agree(found, previous).filter(
             (i) => !only.current || i.name === "person",
           );
           previous = found;
+          if (revision !== changed.current) {
+            revision = changed.current;
+            time = 0;
+            last = "";
+          }
           draw(stable);
           const text = report(stable, h);
           if (!text) {
@@ -130,13 +149,20 @@ export default function Live({
           } else {
             missing = 0;
             status(text);
-            if (text !== last && (!time || Date.now() - time > 5500)) {
+            if (
+              text !== last &&
+              (!time ||
+                (Date.now() - time > 2400 && !window.speechSynthesis?.speaking))
+            ) {
               speak.current(text, h);
               last = text;
               time = Date.now();
             }
           }
-          timer.current = window.setTimeout(tick, 450);
+          timer.current = window.setTimeout(
+            tick,
+            Math.max(16, 130 - (performance.now() - stamp)),
+          );
         } catch {
           if (current())
             end(
@@ -165,7 +191,7 @@ export default function Live({
   }
   return (
     <section className="panel live">
-      <p>
+      <p hidden={active}>
         {t(
           "Frames are analyzed on this device. No recording or upload. People are counted without identifying them. Results can lag or miss objects. Stay still indoors. Never use for navigation.",
           "फ़्रेम इसी डिवाइस पर जाँचे जाते हैं। रिकॉर्डिंग या अपलोड नहीं। लोगों की पहचान नहीं होती। नतीजे देर से या गलत हो सकते हैं। अंदर स्थिर रहें। रास्ता जानने के लिए उपयोग न करें।",
@@ -198,6 +224,7 @@ export default function Live({
           aria-pressed={people}
           onClick={() => {
             only.current = !people;
+            changed.current++;
             filter(!people);
             draw([]);
             status("");
@@ -206,6 +233,7 @@ export default function Live({
         >
           {t("People only", "केवल लोग")}
         </button>
+        {controls}
       </div>
       <p className="answer" aria-live={active && auto ? "off" : "polite"}>
         {message || t("Ready when you are.", "शुरू करने के लिए तैयार।")}
