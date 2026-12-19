@@ -1,0 +1,6 @@
+# Pre-change review · 1461de6
+The clean main branch tracks Arpit-Agnihotri-15/DVLarpers. Vercel project sanjaya-dvlarpers serves https://sanjaya-dvlarpers.vercel.app. The recent commits introduced consent, account sessions, normalization of cloud boxes, crop review and eleven browser/API checks. npm audit reported zero known production dependency vulnerabilities.
+
+Assistant owns screen state, language, file previews, analysis, session and speech. Review, Tools, Voice, Account and Sos are separate components. The Next.js Node handlers validate uploads and account inputs. YOLOX-S uses mirrored stills. Tesseract reads English and Hindi. The optional external model has age restrictions. Device recognition is the default. The current auth settings report Google disabled and email auto-confirm off. The prior schema inspection found no application tables. Supabase Auth metadata stores preferences. No management connection was available for a fresh schema inspection.
+
+Native file capture selects one still. Demo SOS is isolated and uses location callbacks guarded by a sequence number. Existing tests cover camera file injection, network failure, mirrored scenes, consent, focus and zoom. Neither continuous camera operation nor physical TalkBack behavior follows from those tests. See FEATURE_GAP_ANALYSIS.md for the prioritized findings.
