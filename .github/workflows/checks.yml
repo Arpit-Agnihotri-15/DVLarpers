@@ -12,8 +12,8 @@ jobs:
     env:
       TEST_BROWSER: chromium
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -22,9 +22,9 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: generated-ocr
-          path: test-results/**/attachments/generated-*.png
+          path: test-results/**/generated-*.png
           retention-days: 1

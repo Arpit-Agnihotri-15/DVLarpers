@@ -1,7 +1,7 @@
 import { test, expect, Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import sharp from "sharp";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { answer, reading } from "../src/services/lens";
 const open = async (p: Page) => {
   await p.goto("/");
@@ -293,7 +293,7 @@ test("tiny light and dark screenshots and compact receipt stay private", async (
       .setInputFiles({ name: "text.png", mimeType: "image/png", buffer });
     await button(p, "Analyze photo").click();
     await expect(p.locator(".result")).toBeVisible();
-    if(process.env.CI) await test.info().attach("generated-"+size,{body:buffer,contentType:"image/png"});
+    if (process.env.CI) writeFileSync(test.info().outputPath("generated-" + size + ".png"), buffer);
     expect((await p.locator(".result").innerText()).replace(/\s/g, "")).toEqual(
       lines.join("").replace(/\s/g, ""),
     );
