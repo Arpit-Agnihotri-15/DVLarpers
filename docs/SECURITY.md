@@ -2,7 +2,7 @@
 
 ## User data
 
-On-device recognition runs in the browser. Model assets are fetched from Sanjaya. Server mode explicitly sends image pixels to the application server. Live detection never uploads frames. Explicitly saved text is unencrypted browser data. Browser speech and microphone services may process audio or text online. Disable speech and type questions when needed.
+On-device recognition runs in the browser. Model assets are fetched from Sanjaya. Server mode explicitly sends image pixels to the application server. Live detection never uploads frames. Explicitly saved text is unencrypted browser data. Browser speech and microphone services may process audio or text online. Disable speech and type questions when needed. Confirmed article searches go directly to English or Hindi Wikipedia from the browser with the displayed topic, without credentials or a referrer. Wikipedia receives the client IP. Chat turns are held in component memory. Article links open in a separate tab and carry source attribution.
 
 The app does not persist photos or scan results to a database. Coordinates are displayed in a local, fictional SOS preview only. No real contact is used. The browser may keep local language and speech preferences. Use Forget this scan, sign out, and close the tab on shared devices. Clipboard data is outside application control. The hosting layer can process request metadata.
 

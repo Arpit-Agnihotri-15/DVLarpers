@@ -12,9 +12,10 @@ Open **Menu → Personal setup** for the seven-step survey. **Discover** groups 
 
 ## Start with a photo
 
-- **Describe surroundings** identifies objects, gives relative positions and displays a numbered photo map. Context Lens answers supported questions such as “Where is the bottle?” or “What is on the table?” The previous image is never a live view.
+- **Describe surroundings** identifies objects, gives relative positions and displays a numbered photo map. Ask Sanjaya answers supported questions such as “Where is the bottle?” or “What is on the table?” The previous image is never a live view.
 - **Read text** uses English and Hindi OCR, including small screenshots and dark-background text. Crop or rotate before scanning. Play, repeat, copy, or ask for the lines with numbers.
-- **Pocket tools** provides magnification, high contrast, approximate center color and local QR/barcode decoding. Links stay as plain text.
+- **Pocket tools** reads text from the same photo used for color, magnification and codes. Code scanning tries the device decoder where supported, then ZXing with rotation, inversion, scaling and center crops. Links stay as plain text.
+- **Ask Sanjaya** works without a scan. Try “3 kg to g”, “15% of 240” followed by “+ 5”, or “What is photosynthesis?”. For an article, review the displayed topic and choose Search Wikipedia. Select Tell me more for a longer excerpt when available. This sends the topic directly to Wikipedia. No images or prior turns accompany the search. Clear chat or leave the tool to remove the conversation.
 - **Account** creates a username and password. Save language, speech speed and automatic playback. Use a password manager. There is no email recovery. All private tools work as a guest.
 - **Demo SOS** practices asking for help with a fictional contact and optional local location preview. No one is contacted.
 
@@ -24,10 +25,10 @@ For controlled indoor use. Detection and OCR can be wrong. Never rely on this fo
 
 | Choice | Contents sent | Engine |
 | --- | --- | --- |
-| On device, default | Model downloads only. No image upload | YOLOX-S, Tesseract.js |
-| Sanjaya server | Normalized image to this server after Analyze photo | Same engines on Node |
+| On device, default | Model downloads only. No image upload | YOLOX Nano or YOLOX-S, Tesseract.js |
+| Sanjaya server | Normalized image to this server after Analyze photo | YOLOX-S and Tesseract on Node |
 
-The first on-device scene run downloads about 36 MB of model weights plus runtime files. The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
+The default detector downloads about 3.7 MB of weights plus runtime files. Detailed scan uses a separate 35.9 MB model. Low-confidence or empty fast scans automatically retry with this larger model on the same device, except for uniform images. See [timings and methodology](docs/PERFORMANCE.md). The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
 
 ## Development
 
