@@ -69,3 +69,32 @@ test("Live camera uses real local inference, speaks once, stops on SOS and handl
   await expect(p.locator(".live .answer")).toContainText("denied");
   expect(uploads).toEqual([]);
 });
+
+test("Closing or hiding Live releases tracks even with a late permission grant", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = document.createElement("canvas").captureStream();
+      Reflect.set(window, "track", stream.getVideoTracks()[0]);
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      return stream;
+    };
+  });
+  await p.goto(process.env.SITE || "/");
+  await p.locator(".liveLink").click();
+  const start = p.getByRole("button", { name: "Start camera" });
+  const ended = () =>
+    p.evaluate(() => Reflect.get(window, "track")?.readyState);
+  await start.click();
+  await p.getByRole("button", { name: "Stop camera" }).click();
+  await expect.poll(ended).toBe("ended");
+  await start.click();
+  await expect.poll(ended).toBe("live");
+  await p.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(ended).toBe("ended");
+  await expect(start).toBeVisible();
+});
