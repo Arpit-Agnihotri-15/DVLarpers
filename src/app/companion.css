@@ -9,6 +9,8 @@ body > nav {
   border: 1px solid var(--border);
 }
 body > nav button {
+  /* Switch fill and text together to preserve contrast during navigation. */
+  transition: none;
   flex: 1;
   min-width: 0;
   border: 0;

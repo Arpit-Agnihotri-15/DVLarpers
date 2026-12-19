@@ -44,7 +44,7 @@ export async function onDevice(
       const { items, model } = await scanStill(image, detailed, signal);
       return {
         mode,
-        provider: model === "Uniform image" ? "Device" : model + " · Device",
+        provider: model === "Uniform image" ? "Device" : model + " Â· Device",
         items,
         speech: describe(items, false),
         hi: describe(items, true),
@@ -64,7 +64,7 @@ export async function onDevice(
     for (let j = 0; j < w * h; j++)
       gray[j] = (data[j * 4] + data[j * 4 + 1] * 2 + data[j * 4 + 2]) / 4;
     const box = region(gray, w, h);
-    const provider = "Tesseract · Device";
+    const provider = "Tesseract Â· Device";
     if (!box) return { provider, mode, text: "", unclear: true };
     const { left, top, width, height, scale, invert } = box;
     const angle = skew(gray, w, h, invert);
@@ -85,7 +85,19 @@ export async function onDevice(
       out.rotate(angle);
       out.translate(-cw / 2, -ch / 2);
     }
-    out.filter = "grayscale(1) contrast(1.15)" + (invert ? " invert(1)" : "");
+    // Preserve fine gaps in compact, tightly cropped multiline screenshots.
+    const compact =
+      !angle &&
+      height >= 35 &&
+      height < 100 &&
+      scale === 5 &&
+      width < w &&
+      height < h;
+    out.imageSmoothingEnabled = !compact;
+    out.filter =
+      (compact
+        ? "grayscale(1) contrast(0.85)"
+        : "grayscale(1) contrast(1.15)") + (invert ? " invert(1)" : "");
     out.drawImage(c, left, top, width, height, 25, 25, cw - 50, ch - 50);
     signal.throwIfAborted();
     warmText();
