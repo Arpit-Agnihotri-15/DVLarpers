@@ -252,3 +252,100 @@ test("unclear transcription and missing speech API expose text and recovery", as
   await button(p, "Another photo").click();
   await expect(button(p, "Analyze photo")).toBeDisabled();
 });
+
+test("tiny light and dark screenshots and compact receipt stay private", async ({
+  page: p,
+}) => {
+  const uploads: string[] = [];
+  p.on("request", (r) => {
+    if (r.method() === "POST" && !r.url().endsWith("/api/account"))
+      uploads.push(r.url());
+  });
+  await open(p);
+  await p.locator(".text").click();
+  for (const [size, fg, bg, lines] of [
+    [9, "black", "white", ["hello"]],
+    [10, "white", "#101018", ["hello"]],
+    [14, "#191919", "white", ["Invoice 0248", "Tea bags 25 g", "Total 145.50"]],
+  ] as const) {
+    const buffer = await sharp(
+      Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"><rect width="1200" height="750" fill="' +
+          bg +
+          '"/><g font-family="Arial" font-size="' +
+          size +
+          '" fill="' +
+          fg +
+          '">' +
+          lines
+            .map(
+              (w, i) =>
+                '<text x="80" y="' + (120 + i * 22) + '">' + w + "</text>",
+            )
+            .join("") +
+          "</g></svg>",
+      ),
+    )
+      .png()
+      .toBuffer();
+    await p
+      .getByLabel("Gallery")
+      .setInputFiles({ name: "text.png", mimeType: "image/png", buffer });
+    await button(p, "Analyze photo").click();
+    await expect(p.locator(".result")).toBeVisible();
+    expect((await p.locator(".result").innerText()).replace(/\s/g, "")).toEqual(
+      lines.join("").replace(/\s/g, ""),
+    );
+    await button(p, "Another photo").click();
+  }
+  expect(uploads).toEqual([]);
+});
+test("private color, magnifier and QR reader do not navigate", async ({
+  page: p,
+}) => {
+  await open(p);
+  await p.locator(".pocket").click();
+  const input = p.getByLabel("Gallery");
+  await input.setInputFiles({
+    name: "red.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 320, height: 320, channels: 3, background: "red" },
+    })
+      .png()
+      .toBuffer(),
+  });
+  await button(p, "Center color").click();
+  await expect(p.getByText(/Approximate center color: red/)).toBeVisible();
+  await p.getByRole("slider").fill("2");
+  await expect(p.locator(".inspection img")).toHaveCSS("width", /\d+px/);
+  await input.setInputFiles("docs/phone.png");
+  await button(p, "Scan code").click();
+  await expect(
+    p.getByText(/Code contents: https:\/\/sanjaya-dvlarpers/),
+  ).toBeVisible();
+  expect(new URL(p.url()).pathname).toBe("/");
+});
+test("cloud authorization and origin checks", async ({ request }) => {
+  const image = {
+    buffer: readFileSync("public/scene.jpg"),
+    name: "a.jpg",
+    mimeType: "image/jpeg",
+  };
+  expect(
+    (
+      await request.post("/api/analyze", {
+        headers: { "x-cloud-consent": "gemini" },
+        multipart: { image, mode: "scene" },
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await request.post("/api/analyze", {
+        headers: { Origin: "https://unrelated.invalid" },
+        multipart: { image, mode: "scene" },
+      })
+    ).status(),
+  ).toBe(403);
+});
