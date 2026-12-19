@@ -271,7 +271,8 @@ html {
 
 main button.liveLink,
 main button.liveLink:hover:not(:disabled) {
-  background: linear-gradient(112deg, #103e34, #156653);
+  background: #103e34 linear-gradient(112deg, #103e34, #156653);
+  transition-property: transform;
   color: #fff;
   margin-top: 16px;
 }
