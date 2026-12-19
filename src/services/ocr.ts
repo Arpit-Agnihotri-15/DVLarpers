@@ -37,7 +37,7 @@ export function region(gray: Uint8Array, w: number, h: number) {
     height,
     invert: bg < 100 && trim,
     scale: Math.min(
-      height < 30 ? 3 : 5,
+      5,
       2200 / Math.max(width, height),
       Math.max(1, Math.min(5, 1550 / width), 55 / height),
     ),

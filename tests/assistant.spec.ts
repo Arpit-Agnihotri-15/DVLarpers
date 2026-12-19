@@ -293,6 +293,7 @@ test("tiny light and dark screenshots and compact receipt stay private", async (
       .setInputFiles({ name: "text.png", mimeType: "image/png", buffer });
     await button(p, "Analyze photo").click();
     await expect(p.locator(".result")).toBeVisible();
+    if(process.env.CI) await test.info().attach("generated-"+size,{body:buffer,contentType:"image/png"});
     expect((await p.locator(".result").innerText()).replace(/\s/g, "")).toEqual(
       lines.join("").replace(/\s/g, ""),
     );

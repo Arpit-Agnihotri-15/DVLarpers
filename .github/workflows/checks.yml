@@ -22,3 +22,9 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: generated-ocr
+          path: test-results/**/attachments/generated-*.png
+          retention-days: 1
