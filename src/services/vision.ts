@@ -68,7 +68,24 @@ function capture(
   if (c.height !== height) c.height = height;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(image, 0, 0, width, height);
-  return ctx.getImageData(0, 0, width, height);
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const data = pixels.data;
+  let sum = 0,
+    samples = 0;
+  for (let i = 0; i < data.length; i += 64) {
+    sum += (data[i] + 2 * data[i + 1] + data[i + 2]) / 4;
+    samples++;
+  }
+  const mean = sum / samples;
+  if (mean > 8 && mean < 65) {
+    const gain = Math.min(1.8, 82 / mean);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] *= gain;
+      data[i + 1] *= gain;
+      data[i + 2] *= gain;
+    }
+  }
+  return pixels;
 }
 export async function scanStill(
   image: ImageBitmap,
@@ -109,6 +126,18 @@ export async function scanStill(
     model: "YOLOX S",
   };
 }
-export function frame(video: HTMLVideoElement, c: HTMLCanvasElement) {
-  return fast(capture(video, video.videoWidth, video.videoHeight, 416, c));
+export function frame(
+  video: HTMLVideoElement,
+  c: HTMLCanvasElement,
+  detailed = false,
+) {
+  return (detailed ? full : fast)(
+    capture(
+      video,
+      video.videoWidth,
+      video.videoHeight,
+      detailed ? 640 : 416,
+      c,
+    ),
+  );
 }

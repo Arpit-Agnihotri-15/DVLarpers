@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { Video, Square, SwitchCamera, Volume2 } from "lucide-react";
 import { position, type Item } from "../services/lens";
 import { frame, warm } from "../services/vision";
-import { agree, infer } from "../services/yolo";
+import { tracker, agree, infer } from "../services/yolo";
 type Boxes = Awaited<ReturnType<typeof infer>>;
 export function report(items: Item[], h: boolean) {
   const sorted = [...items].sort(
@@ -36,13 +36,15 @@ export default function Live({
   auto: boolean;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
+  const [stats, measure] = useState(""),
+    [detail, choose] = useState(false);
   const video = useRef<HTMLVideoElement>(null),
     generation = useRef(0),
     stream = useRef<MediaStream | null>(null),
     timer = useRef<number>(0);
   const [active, set] = useState(false),
     [message, status] = useState(""),
-    [boxes, draw] = useState<Boxes>([]),
+    [boxes, draw] = useState<ReturnType<ReturnType<typeof tracker>>>([]),
     [selfie, face] = useState(front),
     [people, filter] = useState(false);
   const changed = useRef(0);
@@ -84,6 +86,7 @@ export default function Live({
   async function start() {
     end();
     set(true);
+    measure("");
     const id = generation.current;
     const current = () => id === generation.current;
     status(t("Waiting for the camera…", "कैमरे की प्रतीक्षा…"));
@@ -112,6 +115,7 @@ export default function Live({
       const canvas = document.createElement("canvas");
       let lastFrame = -1,
         revision = changed.current;
+      const track = tracker();
       let previous: Boxes = [],
         last = "",
         time = 0,
@@ -125,8 +129,9 @@ export default function Live({
           }
           lastFrame = v.currentTime;
           const stamp = performance.now();
-          const found = await frame(v, canvas);
+          const found = await frame(v, canvas, detail);
           if (!current()) return;
+          measure(Math.round(performance.now() - stamp) + " ms");
           const stable = agree(found, previous).filter(
             (i) => !only.current || i.name === "person",
           );
@@ -136,8 +141,9 @@ export default function Live({
             time = 0;
             last = "";
           }
-          draw(stable);
-          const text = report(stable, h);
+          const tracked = track(stable);
+          draw(tracked);
+          const text = report(tracked, h);
           if (!text) {
             if (++missing >= 3) last = "";
             status(
@@ -238,11 +244,30 @@ export default function Live({
       <p className="answer" aria-live={active && auto ? "off" : "polite"}>
         {message || t("Ready when you are.", "शुरू करने के लिए तैयार।")}
       </p>
+      {!active ? (
+        <button
+          className="wide"
+          aria-pressed={detail}
+          onClick={() => {
+            choose(!detail);
+            warm(!detail);
+          }}
+        >
+          {detail
+            ? t("Detailed mode · slower", "विस्तृत जाँच · धीमी")
+            : t("Try detailed mode · 36 MB", "विस्तृत जाँच · 36 MB")}
+        </button>
+      ) : (
+        <small>
+          {detail ? "YOLOX-S" : "YOLOX Nano"} · {t("Last frame", "पिछला फ़्रेम")}{" "}
+          {stats || "…"}
+        </small>
+      )}
       <div className="feed" hidden={!active}>
         <video ref={video} muted playsInline />
-        {boxes.map((i, k) => (
+        {boxes.map((i) => (
           <span
-            key={k}
+            key={i.track}
             style={{
               left: (i.x - i.width / 2) * 100 + "%",
               top: (i.y - i.height / 2) * 100 + "%",

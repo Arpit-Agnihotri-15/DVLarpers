@@ -101,3 +101,44 @@ export async function transcribe(
   );
   return { text: best.text, unclear: best.weak || conflict };
 }
+
+// Estimate small text tilt only when a row projection is substantially clearer.
+export function skew(gray: Uint8Array, w: number, h: number, invert: boolean) {
+  if (w < 200 || h < 50) return 0;
+  const points: number[] = [];
+  const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 220000)));
+  for (let y = 0; y < h; y += step)
+    for (let x = 0; x < w; x += step) {
+      const v = gray[y * w + x];
+      if (invert ? v > 165 : v < 95) points.push(x, y);
+      if (points.length > 80000) return 0;
+    }
+  if (points.length < 400 || points.length * step * step > w * h * 0.42)
+    return 0;
+  const score = (deg: number) => {
+    const slope = Math.tan((deg * Math.PI) / 180);
+    const rows = new Uint32Array(Math.ceil((h + w * 0.32) / step) + 4);
+    let s = 0;
+    for (let i = 0; i < points.length; i += 2) {
+      const row = Math.round(
+        (points[i + 1] + w * 0.16 - points[i] * slope) / step,
+      );
+      s += 2 * rows[row] + 1;
+      rows[row]++;
+    }
+    return s;
+  };
+  let base = score(0),
+    best = base,
+    angle = 0;
+  for (let a = -8; a <= 8; a += 0.5) {
+    const value = score(a);
+    if (value > best) {
+      best = value;
+      angle = a;
+    }
+  }
+  return Math.abs(angle) >= 1 && best > base * 1.22
+    ? (-angle * Math.PI) / 180
+    : 0;
+}

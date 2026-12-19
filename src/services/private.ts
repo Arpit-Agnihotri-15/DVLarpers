@@ -1,6 +1,6 @@
 import { scanStill } from "./vision";
 import { describe, type Result } from "./lens";
-import { region, transcribe } from "./ocr";
+import { skew, region, transcribe } from "./ocr";
 const assets = "/engines/";
 async function initOcr() {
   const { createWorker } = await import("tesseract.js");
@@ -67,24 +67,26 @@ export async function onDevice(
     const provider = "Tesseract · Device";
     if (!box) return { provider, mode, text: "", unclear: true };
     const { left, top, width, height, scale, invert } = box;
+    const angle = skew(gray, w, h, invert);
     const clean = document.createElement("canvas");
     clean.width = Math.round(width * scale) + 50;
     clean.height = Math.round(height * scale) + 50;
+    const cw = clean.width,
+      ch = clean.height;
+    if (angle) {
+      clean.width += Math.ceil(Math.abs(Math.sin(angle)) * ch);
+      clean.height += Math.ceil(Math.abs(Math.sin(angle)) * cw);
+    }
     const out = clean.getContext("2d")!;
     out.fillStyle = "white";
     out.fillRect(0, 0, clean.width, clean.height);
+    if (angle) {
+      out.translate(clean.width / 2, clean.height / 2);
+      out.rotate(angle);
+      out.translate(-cw / 2, -ch / 2);
+    }
     out.filter = "grayscale(1) contrast(1.15)" + (invert ? " invert(1)" : "");
-    out.drawImage(
-      c,
-      left,
-      top,
-      width,
-      height,
-      25,
-      25,
-      clean.width - 50,
-      clean.height - 50,
-    );
+    out.drawImage(c, left, top, width, height, 25, 25, cw - 50, ch - 50);
     signal.throwIfAborted();
     warmText();
     const pending = cached!;

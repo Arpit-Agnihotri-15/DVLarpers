@@ -98,9 +98,16 @@ export function agree(a: Box[], b: Box[]) {
   const items: Box[] = [];
   const available = [...b];
   for (const box of a) {
-    const idx = available.findIndex(
-      (other) => other.name === box.name && overlap(box, other) > 0.43,
-    );
+    let idx = -1,
+      best = 0.43;
+    for (const [i, other] of available.entries()) {
+      if (other.name !== box.name) continue;
+      const value = overlap(box, other);
+      if (value > best) {
+        best = value;
+        idx = i;
+      }
+    }
     if (idx < 0) continue;
     const other = available.splice(idx, 1)[0],
       score = (box.score + other.score) / 2;
@@ -191,3 +198,43 @@ const hindi: Record<string, string> = {
   "hair drier": "हेयर ड्रायर",
   toothbrush: "टूथब्रश",
 };
+
+// Associate only freshly confirmed boxes. Never announce a vanished track.
+export function tracker() {
+  let seq = 0;
+  let tracks: (Box & { track: number; missed: number })[] = [];
+  return (frame: Box[]) => {
+    const unmatched = [...tracks];
+    const visible = frame.map((box) => {
+      let index = -1,
+        best = 0.32;
+      unmatched.forEach((prev, i) => {
+        if (prev.name !== box.name) return;
+        const score = overlap(prev, box);
+        if (score > best) {
+          best = score;
+          index = i;
+        }
+      });
+      if (index === -1) return { ...box, track: ++seq, missed: 0 };
+      const prev = unmatched.splice(index, 1)[0];
+      const smooth = (a: number, b: number) => 0.72 * a + 0.28 * b;
+      return {
+        ...box,
+        x: smooth(box.x, prev.x),
+        y: smooth(box.y, prev.y),
+        width: smooth(box.width, prev.width),
+        height: smooth(box.height, prev.height),
+        track: prev.track,
+        missed: 0,
+      };
+    });
+    tracks = [
+      ...visible,
+      ...unmatched
+        .filter((t) => t.missed < 2)
+        .map((t) => ({ ...t, missed: t.missed + 1 })),
+    ];
+    return visible;
+  };
+}
