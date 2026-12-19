@@ -1,18 +1,16 @@
 # Architecture
 
-The App Router renders a language-aware client application. The server page passes only the Gemini-enabled flag to the interface. Assistant owns the selected image, latest result, screen transitions and speech cancellation. Voice maps a bounded set of English and Hindi intents to Lens functions. SOS uses a native dialog and a request generation number to invalidate late geolocation callbacks.
+Next.js App Router hosts a bilingual client, two Node routes and static model assets. Assistant coordinates file selection, processing selection, speech, cancellation and the current result. Review edits in the browser. Tools reads barcodes and color locally. Voice matches a limited set of English and Hindi intents against Lens data. SOS operates without any dispatch endpoint.
 
-## Image path
+## Processing
 
-1. A file input accepts camera capture or a gallery image. Browser canvas scales personal photos to 1800 pixels on the longest edge, removes metadata, and re-encodes as JPEG. The app creates a temporary object URL for preview.
-2. Analyze photo submits a multipart request. A generation number prevents an interrupted result from speaking over SOS. AbortController cancels the browser request. In-flight CPU work can finish on the server.
-3. The Node route caps input, checks bytes and mode, normalizes the image and enforces an instance-wide concurrency limit. A Zod-validated service selects Gemini when configured, otherwise COCO-SSD or Tesseract. Response provider names reveal which engine ran.
-4. COCO-SSD loads verified weights once per warm process using the WASM backend. Up to five detections over the score threshold are described from normalized box centers. Scores are model outputs, not calibrated probabilities. The table heuristic compares box overlap and vertical proximity. A single view cannot establish physical contact or depth.
-5. The OCR worker loads English and Hindi together and is terminated after each request. Low-scoring words below 45 become [unclear]. OCR can still misread digits or spacing. No automatic translation.
-6. Context Lens uses only the latest structured result. The current tab holds the text and positions until replaced, cleared or reloaded. Photos are released after analysis. A future multi-image version would need explicit retention consent and visible timestamps.
+1. Camera and gallery controls decode a still, normalize orientation through the browser, resize and draw to a fresh canvas. The user can rotate and crop. Preview URLs are revoked on replacement or dismissal. No photo is uploaded during selection.
+2. On device is the default. The browser downloads versioned library files and model weights from the app origin. ONNX Runtime Web runs YOLOX-S in WebAssembly. Tesseract.js uses a same-origin worker. No silent escalation to server processing. A slow or unsupported phone can explicitly choose Sanjaya server.
+3. Server mode normalizes decoded pixels with Sharp. YOLOX operates on 640-square padded BGR tensors. Decode three feature levels, suppress overlapping proposals, and match labels and positions against a horizontally mirrored pass. Reject unmatched detections and weak pairs. The UI displays model scores, which are not calibrated probabilities. The map represents approximate 2D box centers, not distances. A table overlap rule cannot establish physical contact.
+4. OCR detects uniform screenshot margins and contrasting text, crops with padding, adjusts scale, and supports dark backgrounds. Tesseract uses English and Hindi language packs. The recognizer can retry alternate segmentation modes. Low-confidence words become [unclear]. A disagreement can mark the result uncertain. Even high-scoring OCR can misread a number.
+5. Cloud mode requires a valid account and an explicit user choice. An image goes to Google Gemini only on that path. A structured response is validated with Zod. Bounding boxes use integer coordinates from 0 to 1000 and are normalized before display. Provider errors use the server engine and a fallback notice. Check provider on each result.
+6. Local component state retains one result for questions. No image history is synchronized. Supabase Auth stores credentials and optional language, rate and automatic speech preferences. The username maps to an internal non-deliverable identifier. No real email address is collected. The signup Edge Function template is under supabase/.
 
-## Extensions
+## Lifecycle
 
-Optional Supabase Auth is isolated in Account. Only language, first-visit state and speech preference use application local storage. The fictional alias is session-only. A future account-backed settings service could expose owner-scoped preferences and separately consented fictional contacts with row-level access policies. No alert history or location database is created.
-
-The repository has no Android SDK dependency. The app depends on server routes. A static Capacitor export would require a separate HTTPS backend and testing of file capture, microphone and location permissions in WebView. The current release uses the web manifest.
+Cancellation prevents stale callbacks, including speech over SOS. Active inference may finish after cancellation. Location is requested only after confirmation. Closing the dialog clears coordinates. The PWA requires HTTPS and model downloads. There is no native APK or guaranteed offline cache.

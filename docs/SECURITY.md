@@ -1,7 +1,17 @@
-# Privacy and deployment limits
+# Privacy, authentication and deployment limits
 
-- Use public, non-sensitive test pictures. Analyze photo explicitly uploads image pixels to the app server. If configured, Gemini receives the normalized image too. Image text is untrusted. Prompts prohibit following embedded instructions, the response shape is validated, and React renders plain text. Never use OCR as authoritative advice.
-- No application database, image logging, coordinate logging or result caching. Server and hosting infrastructure may process request metadata. Do not log request or response bodies. Browser speech functionality can use vendor services, especially microphone transcription. Use typed questions and disable automatic speech when appropriate.
-- Coordinates appear only inside the simulated preview, rounded to four decimals. Closing clears the state. Permission denial, timeout or cancellation cannot automatically create an alert. No SMS, maps request or dispatch integration exists.
-- Requests are limited to three concurrent analyses and 40 requests per minute per process. The API checks browser origin when supplied. It is a public demo endpoint, not an authenticated service. Add distributed quotas and provider cost limits before wider exposure. Timeouts bound the response wait, not necessarily the lifetime of native computation.
-- Keep .env.local untracked. Optional Supabase sessions are managed by its client. No passwords are stored by application code. Clear the last result in Settings and sign out on shared devices.
+## User data
+
+On-device recognition runs in the browser. Model assets are fetched from Sanjaya. Server mode explicitly sends image pixels to the application server. The Gemini option sends pixels to Google as well. Do not submit private, personal or sensitive content to Gemini. See [Google's unpaid-service terms](https://ai.google.dev/gemini-api/terms). Browser speech and microphone services may process audio or text online. Disable speech and type questions when needed.
+
+The app does not persist photos or scan results to a database. Coordinates are displayed in a local, fictional SOS preview only. No real contact is used. The browser may keep local language and speech preferences. Use Forget this scan, sign out, and close the tab on shared devices. Clipboard data is outside application control. The hosting layer can process request metadata.
+
+## Account boundary
+
+Registration and login use a nickname and a password of at least 12 characters and at most 72 UTF-8 bytes. The server creates a synthetic identifier under accounts.sanjaya.invalid. No email ownership is asserted. No email recovery or Google OAuth is offered. Use a password manager. Registration is delegated to the register-sanjaya Supabase Edge Function with JWT verification and an independent server token check. The service-role credential exists only in the Edge runtime. Session cookies are HttpOnly, SameSite Strict, and Secure in production. Preference metadata is never used for authorization. Sign-out removes local cookies and requests Supabase session revocation.
+
+## Limits
+
+The server checks origins, file size, decoded pixels, formats and single-frame input. Upload and signup limits run in memory per instance. Add coordinated abuse prevention and monitoring before a large public launch. The CSP restricts network origins and embedding but still allows inline Next.js scripts and WebAssembly. Use a nonce-based policy for further hardening. The Supabase security advisor flagged disabled leaked-password protection. Neither password recovery, multi-factor authentication nor independent penetration testing has been completed.
+
+Never log passwords, tokens, recognized text, image bodies or coordinates. Keep environment files untracked. Server error categories are deliberately generic. Input text and model results are untrusted plain text. QR results never open automatically.

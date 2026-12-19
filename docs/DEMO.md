@@ -1,14 +1,13 @@
-# 85-second walkthrough
+# Presentation walkthrough
 
-Open https://sanjaya-dvlarpers.vercel.app or scan [the phone QR](phone.png). Use a quiet indoor setting. The demo needs no login. Prepare two browser profiles with allowed and blocked site location permissions or reset between attempts. Use the [recording](Sanjaya-demo.mp4) to avoid sharing your location during a presentation.
+[Open the app](https://sanjaya-dvlarpers.vercel.app) or scan [the phone QR](phone.png). Use a controlled indoor setting. No login is needed for the main demo.
 
-| Seconds | Action |
-| --- | --- |
-| 0–8 | Introduce the three user needs. Show speech and language choice. |
-| 8–28 | Describe surroundings, try sample and analyze. Pause for the spoken result. |
-| 28–40 | Ask where the bottle is and what appears on the table. Mention that these are estimates from the last photo. |
-| 40–54 | Read the label. Check 250 ml. Switch to Hindi to demonstrate original text preservation. |
-| 54–70 | Demo SOS, confirm with location and show the fictional preview. No actual message is sent. |
-| 70–85 | Repeat with permission denied. Choose the separate without-location simulation. |
+1. Start with Describe surroundings. Choose Try sample and Analyze photo. Point out the private device option. Let the description finish.
+2. Use the numbered spatial map and Ask Sanjaya. Ask where the bottle is and what is above the table. Clarify that this is a photograph.
+3. Read the sample label and compare the amount and units. Switch to Hindi and show that recognized text remains unchanged.
+4. Use Pocket tools to inspect the QR image. It decodes to a string without opening a website.
+5. Open the fictional Demo SOS. Demonstrate location granted and denied, then explicitly opt for a simulation without location. For a live demo use test permissions or two browser profiles. Avoid sharing personal coordinates.
+6. Optional live extension. Sign in and choose Gemini cloud on the public sample scene. Check the provider on the result before describing which model answered.
 
-The recording shows the running local production build with real image inference. Playwright supplied synthetic geolocation and denial. The audio track uses Windows speech synthesis for narration and the actual strings requested by the app. It is not captured microphone or device speaker output.
+The [video](Sanjaya-demo.mp4) shows the local production app. Playwright supplied test coordinates and denial. The narration and actual speech strings were rendered with Windows speech synthesis. It is not a microphone or speaker recording.
+The edit shortens two processing waits. It should not be used as a latency benchmark.

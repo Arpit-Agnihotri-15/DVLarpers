@@ -1,20 +1,22 @@
 # Release checks · 19 December 2026
 
-Local environment: Windows, Node 25.6.1, npm 11.19.1, Chrome through Playwright. No Gemini key or Supabase configuration.
+Windows, Chrome, Playwright, Node 25.6.1 and npm 11.19.1. These are targeted regression checks, not a representative accuracy benchmark.
 
-| Check | Observed result |
+| Case | Observed |
 | --- | --- |
-| npm ci | Passed. Verified cached detector files and copied language packs. |
-| npm run lint | Passed strict TypeScript checks. |
-| npm run build | Passed optimized Next.js build with Webpack. |
-| npm test | Seven tests passed against production mode. |
-| Public HTTPS | Unauthenticated home, scene and OCR requests all returned 200. Chrome loaded both sample results on a mobile-sized viewport. |
-| Scene | Found chair, dining table and bottle. Mirroring moved the bottle answer from right to left. Blank input returned uncertainty. |
-| OCR | MANGO JUICE and 250 ml on separate lines. Blank returned empty. Unclear UI used a test response. |
-| Input and recovery | Corrupt files, mismatched MIME, oversized file and unknown mode rejected. Aborted network request retried. SOS interrupted analysis. |
-| Speech and language | Real Chrome English playback events observed. Leaving the scene interrupted playback. Label playback ended normally. Automated speech spies verified repeat, stop and Hindi language choice. Missing Hindi voice and missing API fallbacks tested. |
-| SOS | Mock browser permission outcomes covered grant, denial, timeout, retry, pending cancellation, preview clearing, duplicate prevention and no test coordinates in observed request bodies or URLs. |
-| Accessibility | Keyboard focus, Escape and restoration passed. Axe reported zero violations on capture and SOS screens tested. Layout widths 320, 390, 640 and 1280 plus 200% CSS zoom checked for horizontal overflow. |
-| Recording | Decoded MP4, inspected sampled frames and checked narration timings. |
+| Install, type check and optimized build | npm ci, npm run lint and npm run build succeeded |
+| Original scene | v1 missed a cup. YOLOX-S returned chair, cup, bottle and dining table. A mirrored image reversed the bottle position |
+| Independent scene | The [YOLOX example](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/assets/dog.jpg) returned a dog and a bicycle. The detector did not return the background vehicle |
+| Tiny synthetic screenshot regressions | A 9px dark word on white was empty in the previous pipeline. A light 10px word on dark was read as helo. Both read hello on the new production site. The actual user screenshot was not provided |
+| Compact receipt | Invoice 0248, Tea bags 25g and Total 145.50. The space before g was dropped. The test normalizes whitespace |
+| OCR label | MANGO JUICE and 250 ml on separate lines. Blank image returned no text. Unclear UI used a fixture |
+| Public cloud path | Signed-in production API returned provider Gemini for the sample label and for a scene with a chair, table, bottle and mug after the schema update. First attempts fell back to YOLOX |
+| Account | Real production registration, saving preferences, logout, login and session reload passed. Both production session cookies were Secure and HttpOnly |
+| Input and recovery | File type, size, invalid mode, malformed data, request failure and retry, consent, interruption, and server origin and authentication checks |
+| Speech | English playback events observed. Automated speech spies checked repeat, stop and Hindi language selection. Missing Hindi voice and unavailable API paths tested |
+| SOS | Simulated permission grant, denial, timeout, retry and pending cancellation. Checked preview cleanup and no test coordinates in observed request URLs or bodies |
+| Accessibility | Keyboard and dialog focus, Escape and focus restoration. Axe checks on capture and SOS. Widths 320, 390, 640 and 1280, plus CSS zoom at 200% |
+| Local tools | Color estimate on red, magnifier operation and QR decoding without navigation. Screenshot tests watch for upload requests |
 
-No physical phone, real camera shutter, real GPS, microphone transcription, Hindi voice output, TalkBack, VoiceOver, native browser zoom, installed PWA or APK was validated. File controls were exercised by injecting test files. No live Google OAuth, password recovery, or Gemini request was made. The prototype has no guarantee of recognition, navigation safety, or emergency delivery.
+Unverified on real hardware: physical camera capture, GPS, TalkBack, VoiceOver, Hindi audio, microphone dictation, installed PWA and native browser zoom. No APK. More testing is needed for handwriting, closely spaced characters, low light, unfamiliar objects and devices with limited memory.
+The eleven test cases passed across the main run and a targeted rerun after correcting the crop test to inspect multipart FormData before transmission. The crop test measured 450 × 255 pixels from a 900 × 510 source with no EXIF data. The narrated MP4 was decoded and sampled visually.

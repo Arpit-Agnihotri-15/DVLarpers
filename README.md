@@ -1,58 +1,62 @@
-# Sanjaya · AI visual assistance and emergency support
+# Sanjaya · Visual assistance in English and Hindi
 
-**Code Variant CV-P03-035** · [Open the app](https://sanjaya-dvlarpers.vercel.app) · [Download the narrated demo](https://raw.githubusercontent.com/Arpit-Agnihotri-15/DVLarpers/main/docs/Sanjaya-demo.mp4) · [Test report](docs/TESTING.md)
+**Code Variant CV-P03-035** · [Launch Sanjaya](https://sanjaya-dvlarpers.vercel.app) · [Watch the walkthrough](https://raw.githubusercontent.com/Arpit-Agnihotri-15/DVLarpers/main/docs/Sanjaya-demo.mp4) · [Release tests](docs/TESTING.md)
 
-<img src="docs/phone.png" width="180" alt="Scan to open the Sanjaya HTTPS demo on a phone">
+<img src="docs/phone.png" width="172" alt="Scan to open the HTTPS app on a phone">
 
-Sanjaya answers questions about a single photograph in English or Hindi. It can read printed text aloud in its original language. The SOS simulation lets you practice asking a fictional contact for help without sending a message.
+## Start with a photo
 
-**For controlled indoor demonstrations only.** Recognition can be wrong. Never rely on it for navigation, detecting hazards, or emergency response. No real contact or emergency service receives anything.
+- **Describe surroundings** identifies objects, gives relative positions and displays a numbered photo map. Context Lens answers supported questions such as “Where is the bottle?” or “What is on the table?” The previous image is never a live view.
+- **Read text** uses English and Hindi OCR, including small screenshots and dark-background text. Crop or rotate before scanning. Play, repeat, copy, or ask for the lines with numbers.
+- **Pocket tools** provides magnification, high contrast, approximate center color and local QR/barcode decoding. Links stay as plain text.
+- **Account** creates a username and password. Save language, speech speed and automatic playback. Use a password manager. There is no email recovery. All private tools work as a guest.
+- **Demo SOS** practices asking for help with a fictional contact and optional local location preview. No one is contacted.
 
-## Try it in a minute
+For controlled indoor use. Detection and OCR can be wrong. Never rely on this for navigation, safety decisions, medication instructions or emergency response.
 
-1. Open the [HTTPS demo](https://sanjaya-dvlarpers.vercel.app) and choose **Get started**. Guest access is the default. Use the language switch at any time.
-2. Choose **Describe surroundings → Try sample → Analyze photo**. Listen to the description or select Play again. The sample is an original AI-generated indoor illustration rendered as a photo. The detector runs on every request.
-3. Choose **Ask Sanjaya → Where is the bottle?** Context Lens uses the detected boxes from that photo. It cannot see changes after the shot.
-4. From Home choose **Read text → Try sample → Analyze photo**. Check the two lines against the [label](public/label.png).
-5. Try **Demo SOS**. Cancel is focused first. Confirm only if you want a local location preview. You can decline and explicitly choose to simulate without location.
+## Choose where analysis runs
 
-## Run locally
+| Choice | Contents sent | Engine |
+| --- | --- | --- |
+| On device, default | Model downloads only. No image upload | YOLOX-S, Tesseract.js |
+| Sanjaya server | Normalized image to this server after Analyze photo | Same engines on Node |
+| Gemini cloud, when enabled | Image to this server and Google after sign-in, selection and Analyze photo | Gemini 3.1 Flash-Lite with disclosed server fallback |
 
-Use a recent Node.js installation (22.12+ or 24 LTS recommended), npm and Chrome. Local validation used Node 25.6.1 and npm 11.19.1. A first install needs internet access to npm and storage.googleapis.com for the pinned COCO-SSD model. No API key, database, phone number or account is required.
+The first on-device scene run downloads about 36 MB of model weights plus runtime files. The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Try the signed-in cloud option for broader descriptions of **public, non-sensitive pictures only**. See [unpaid Gemini terms](https://ai.google.dev/gemini-api/terms). Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
+
+## Development
+
+Use current Node.js (tested locally with 25.6.1), npm and Chrome. Initial installation requires access to GitHub and the npm registry.
 
     git clone https://github.com/Arpit-Agnihotri-15/DVLarpers.git
     cd DVLarpers
     npm ci
     npm run dev
 
-Open http://localhost:3000. If model setup was interrupted, rerun `node scripts/models.mjs`. It verifies the weights by SHA-256 and copies the English and Hindi OCR language files. The server can then analyze images without a third-party inference API. The browser still needs a connection to that server.
-
-## Validation and release
+Open http://localhost:3000. The install script verifies YOLOX-S weights by checksum and stages OCR and WASM files. If interrupted, run `node scripts/models.mjs`. Local recognition requires no secrets.
 
     npm run lint
     npm run build
     npm test
     npm run start
 
-Lint runs strict TypeScript checks. The tests launch the production server on port 3180 or reuse one already there. Use Chrome, or install Chromium via `npx playwright install chromium` and set TEST_BROWSER=chromium. Run the deterministic tests without a Gemini key. On mobile, open the HTTPS deployment and use the browser’s Install or Add to Home Screen action if offered. A manifest and icons are included. No offline guarantee or native APK.
+Lint runs strict TypeScript checks. Playwright starts or reuses a production server on port 3180. Use Chrome, or install Chromium and set TEST_BROWSER=chromium. On phones open the HTTPS app and choose Install or Add to Home Screen if available. No native APK or offline guarantee.
 
-## Configuration
+## Deployment and integrations
 
-Copy .env.example to .env.local only for optional integrations. Restart the server after changes. The public demo uses COCO-SSD and Tesseract on the Next.js server.
+Import the GitHub repository in Vercel with the Next.js preset and allow npm lifecycle scripts. Use the Node runtime, default project root and npm run build. Redeploy after changes. Verify both [API samples](docs/API.md). For local configuration copy .env.example to .env.local. Never commit secrets.
 
 | Variable | Use |
 | --- | --- |
-| GEMINI_API_KEY | Server-only. Enables sending normalized photos to Gemini with disclosure before analysis. If the call fails, the server tries local inference. |
-| GEMINI_MODEL | Image-capable model ID. Default gemini-2.5-flash. Check availability for your account. |
-| NEXT_PUBLIC_SUPABASE_URL | Optional Supabase project URL |
-| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Public client key only. Never use a service role key. |
+| GEMINI_API_KEY | Optional production Secret, server only. Cloud mode requires account setup |
+| GEMINI_MODEL | Optional image-capable model, default gemini-3.1-flash-lite |
+| NEXT_PUBLIC_SUPABASE_URL | Supabase project URL |
+| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Supabase publishable client key |
+| SUPABASE_FUNCTION_JWT | Server-side legacy anon JWT for the registration Edge Function, never a service-role key |
+| SANJAYA_REGISTRATION_KEY | Server-only random registration secret |
 
-For Supabase, set both public variables at build time, enable email and optionally Google in the provider console, configure the Google callback shown there and allow the origin URLs for local and deployed redirects. Account actions appear in Settings. Password recovery links return to the app. Analysis and SOS work independently of sign-in.
+To deploy your own account backend, create a dedicated Supabase project with email/password auth. Use a random registration secret of at least 32 bytes. Replace __SERVER_TOKEN_DIGEST__ in [the function template](supabase/register.ts.template) with its lowercase SHA-256 hex digest, then deploy the file as index.ts under register-sanjaya with JWT verification enabled. The Edge runtime supplies its own admin key. The username uses a non-deliverable internal identifier. Registration never sends mail and never verifies ownership of a real address. No application tables are needed.
 
-For Vercel import the repository as a Next.js project, leave the root at the repository root and allow npm lifecycle scripts. Build with npm run build. Set any optional environment variables in project settings, then redeploy. Verify both sample requests in [API.md](docs/API.md). Keep the node runtime and bundled model files.
+[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md) · [Market comparison](docs/COMPARISON.md) · [Walkthrough](docs/DEMO.md) · [Original v1 plan](BUILD_PLAN.md)
 
-## Engineering notes
-
-[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Privacy and limitations](docs/SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md) · [Presentation script](docs/DEMO.md) · [Original build plan](BUILD_PLAN.md)
-
-Built with Next.js, React, TypeScript, Lucide, Sharp, Zod, TensorFlow.js / COCO-SSD Lite MobileNet V2, Tesseract.js and optional Supabase Auth. The original logo, landscape, sample scene and generated label are included. Model files are fetched from the TensorFlow.js model host and Tesseract language packages at installation.
+Built with Next.js, TypeScript, [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), ONNX Runtime Web, Tesseract.js, ZXing, Supabase Auth, Lucide and Sharp. The indoor test scene and camera illustration are generated assets. Recognition runs anew for every image.
