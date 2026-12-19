@@ -2,7 +2,7 @@
   <a href="https://sanjaya-dvlarpers.vercel.app/"><img src="docs/assets/sanjaya.png" width="100%" alt="Sanjaya — Hear what’s in view. English and Hindi."></a>
 </p>
 
-<h1 align="center">Sanjaya · AI visual assistance</h1>
+<h1 align="center">Sanjaya 3.0 · AI visual assistance</h1>
 
 <p align="center">
   Hear what the camera sees, read a label aloud, and ask questions about a photo.<br>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://sanjaya-dvlarpers.vercel.app/"><strong>Open Sanjaya</strong></a> &nbsp; · &nbsp;
-  <a href="docs/DEMO.md">Follow the demo</a> &nbsp; · &nbsp;
-  <a href="#documentation">Documentation</a> &nbsp; · &nbsp;
-  <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/issues/new">Report a bug</a>
+  <a href="https://sanjaya-dvlarpers.vercel.app/"><strong>Open web app on Vercel</strong></a> &nbsp; · &nbsp;
+  <a href="https://raw.githubusercontent.com/Arpit-Agnihotri-15/DVLarpers/main/docs/Sanjaya-demo.mp4"><strong>Watch demo (1:57)</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk"><strong>Download APK</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx"><strong>PowerPoint</strong></a>
 </p>
 
 <p align="center">
@@ -24,13 +24,41 @@
   <a href="#local-development"><img src="docs/assets/framework.svg" alt="Next.js 16"></a>
 </p>
 
+## Hackathon submission
+
+**Team DVlarpers**
+
+Archit Shrivastava, Arpit Agnihotri, Neha Gupta, Sanskriti, Pandey
+
+Code Variant National Level Hackathon · CV-P03-035 · AI Visual Assistance & Emergency Support
+
+| Resource | Link |
+| --- | --- |
+| Web app | [Launch as a guest](https://sanjaya-dvlarpers.vercel.app/) · [Phone QR](docs/phone.png) |
+| Narrated walkthrough | [Download MP4](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.mp4) · [Captions](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.vtt) · [Presenter script](docs/DEMO_SCRIPT.md) |
+| Android 8.0 and later | [Signed APK, 108 MB](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk) · [Installation guide](docs/APK_PLAN.md) |
+| Presentation | [Download five slides with speaker notes](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx) |
+| Source and downloads | [Source repository](https://github.com/Arpit-Agnihotri-15/DVLarpers) · [Release files](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/tag/v3.0.0) · [SHA-256 checksums](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/SHA256SUMS.txt) |
+
+The video shows the web app using a simulated indoor camera feed and test location permissions. Recognition runs on the sample images. No emergency message leaves the app.
+
+| Start | What to watch for |
+| --- | --- |
+| 0:10 | Live detection identifies a chair, table, bottle and cup. |
+| 0:23 | A still photo produces a spoken description and a position map. |
+| 0:37 | Ask Sanjaya answers questions about the bottle and chair. |
+| 0:49 | The reader extracts “MANGO JUICE” and “250 ml” and switches languages. |
+| 1:04 | Search a two-page PDF and mark the matching section. |
+| 1:17 | Scan a QR code, save a label and recognize it again. |
+| 1:30 | Confirm simulated SOS with location, deny access, then proceed without location. |
+
 ## Android 3.0
 
 Use the [Android guide](docs/APK_PLAN.md) for native offline detection, speech, gallery, English and Hindi OCR, and barcode scanning. The APK and bundle are signed separately from the public source. The web app provides additional tools including PDFs, account controls, Ask Sanjaya and simulated SOS.
 
 [Demo script](docs/DEMO_SCRIPT.md) · [Narrated video](docs/Sanjaya-demo.mp4) · [Measurements](docs/PERFORMANCE.md)
 
-## Try the new workflows
+## Web workflows
 
 - **Read text** → select a PDF or up to ten page images. Search a phrase, mark a section, download the text or ask “read page 2”.
 - **Describe** → analyze a scene and select **Use for comparison**. Analyze another photo and ask to compare detected counts.
@@ -42,6 +70,9 @@ Use the [Android guide](docs/APK_PLAN.md) for native offline detection, speech, 
 
 ## Table of contents
 
+- [Hackathon submission](#hackathon-submission)
+- [Android 3.0](#android-30)
+- [Web workflows](#web-workflows)
 - [Why Sanjaya](#why-sanjaya)
 - [Quick start](#quick-start)
 - [Features](#features)
@@ -120,7 +151,7 @@ See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow 
 | **Sanjaya server** scan | Choosing this mode and pressing **Analyze photo** sends a processed image to the app server. The app does not save it to an account. |
 | Voice input and speech | Browser or device speech services may process audio or text online. For sensitive material, type and switch speech off. |
 | **Search Wikipedia** | After confirmation, the browser sends the displayed topic directly to Wikipedia. The request excludes images and previous turns. Chat clears when you leave or clear it. |
-| Saved text and accounts | Saved text stays in the tab by default. Browser storage is optional and unencrypted. Supabase handles sign-in and preferences you choose to sync. |
+| Saved text and accounts | Saved text stays in the tab by default. Notes are readable unless you lock them individually with a passphrase. Browser storage is optional. Supabase handles sign-in and preferences you choose to sync. |
 | Demo SOS | Coordinates stay in the preview and clear when you close it. No alert leaves the app. |
 
 On a shared device, clear **Activity** before signing out. Revoke camera, microphone or location permission in your browser’s site settings. Read the [security notes](docs/SECURITY.md) and [known limitations](docs/KNOWN_LIMITATIONS.md).
@@ -129,6 +160,7 @@ On a shared device, clear **Activity** before signing out. Revoke camera, microp
 
 | Component | Implementation |
 | --- | --- |
+| Android | CameraX, YOLOX Nano via ONNX Runtime, ML Kit for Latin and Devanagari text and codes, Android speech synthesis |
 | Web interface | Next.js App Router, React, TypeScript and Lucide icons |
 | Live recognition | [YOLOX Nano](https://github.com/Megvii-BaseDetection/YOLOX) at 416 × 416 through ONNX Runtime Web in a dedicated worker. Consecutive frames must agree before an announcement. |
 | Still photos | Compare the original and mirrored image. Weak or empty fast results retry with YOLOX-S at 640 × 640. Uniform images skip inference. |
@@ -180,14 +212,15 @@ npm test
 
 To measure detection and reading speed, run `npm run start -- -p 3180` after building. In another terminal, run `node scripts/benchmark.cjs`.
 
-| Local Chrome sample | Earlier build | Optimized build |
-| --- | ---: | ---: |
-| First live result | 7.08 s | 4.72 s |
-| Repeat live start | 5.10 s | 0.87 s |
-| Still photo after live detection | 3.08 s | 0.41 s |
-| First label read | 1.94 s | 1.39 s |
+[Web checks](https://github.com/Arpit-Agnihotri-15/DVLarpers/actions/runs/50483174141) passed all 29 tests. The [Android emulator run](https://github.com/Arpit-Agnihotri-15/DVLarpers/actions/runs/50482970292) checked sample detection, OCR, QR decoding and camera start and stop using the debug build. Physical-device testing of the signed APK remains open.
 
-These are individual observations with a simulated camera stream. Phone hardware, lighting, network speed and cached assets affect results. See [benchmark methodology](docs/PERFORMANCE.md) for the inputs and limitations.
+| Deployed web app in desktop Chrome | First measurement | Repeat |
+| --- | ---: | ---: |
+| Live camera result | 5.09 s | 0.93 s |
+| Label transcription | 5.30 s | 0.93 s |
+| Still photo after live detection | 1.54 s | Unmeasured |
+
+These are single observations using a simulated camera stream and a phone-sized browser window. See [benchmark methodology](docs/PERFORMANCE.md) for the setup and limitations. Recognition accuracy across unfamiliar images and native phone latency remain unmeasured.
 
 ## Deployment and accounts
 
