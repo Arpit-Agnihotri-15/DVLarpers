@@ -4,6 +4,12 @@
 
 <img src="docs/phone.png" width="172" alt="Scan to open the HTTPS app on a phone">
 
+## Start live detection
+
+Choose **Live detection** then **Start camera**. Hold the phone still indoors. Choose **People only** for a shorter report. Frames stay in this browser. Sanjaya reports up to four groups by image position after two overlapping detections, prioritizing people. It never tries to recognize a face or identity. Choose **Speech off** to mute updates or **Repeat detection** to hear the latest result. Stop the camera before moving. The frame rate depends on the device.
+
+Open **Menu → Personal setup** for the seven-step survey. **Discover** groups tools by purpose. **Activity** holds up to 30 explicitly saved text entries in this tab by default. Browser storage is readable on shared devices. Clear saved entries before leaving. **Settings** offers text size, contrast, motion, camera, reader mode, shortcuts, speech and storage controls.
+
 ## Start with a photo
 
 - **Describe surroundings** identifies objects, gives relative positions and displays a numbered photo map. Context Lens answers supported questions such as “Where is the bottle?” or “What is on the table?” The previous image is never a live view.
@@ -20,9 +26,8 @@ For controlled indoor use. Detection and OCR can be wrong. Never rely on this fo
 | --- | --- | --- |
 | On device, default | Model downloads only. No image upload | YOLOX-S, Tesseract.js |
 | Sanjaya server | Normalized image to this server after Analyze photo | Same engines on Node |
-| Gemini cloud, when enabled | Image to this server and Google after sign-in, selection and Analyze photo | Gemini 3.1 Flash-Lite with disclosed server fallback |
 
-The first on-device scene run downloads about 36 MB of model weights plus runtime files. The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Try the signed-in cloud option for broader descriptions of **public, non-sensitive pictures only**. See [unpaid Gemini terms](https://ai.google.dev/gemini-api/terms). Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
+The first on-device scene run downloads about 36 MB of model weights plus runtime files. The detector covers 80 common categories. It compares the original and mirrored image and suppresses weak or conflicting matches. Device voices and microphone input can use browser services. Disable speech for sensitive text. No account scan history is saved.
 
 ## Development
 
@@ -48,14 +53,22 @@ Import the GitHub repository in Vercel with the Next.js preset and allow npm lif
 
 | Variable | Use |
 | --- | --- |
-| GEMINI_API_KEY | Optional production Secret, server only. Cloud mode requires account setup |
-| GEMINI_MODEL | Optional image-capable model, default gemini-3.1-flash-lite |
 | NEXT_PUBLIC_SUPABASE_URL | Supabase project URL |
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Supabase publishable client key |
 | SUPABASE_FUNCTION_JWT | Server-side legacy anon JWT for the registration Edge Function, never a service-role key |
 | SANJAYA_REGISTRATION_KEY | Server-only random registration secret |
 
-To deploy your own account backend, create a dedicated Supabase project with email/password auth. Use a random registration secret of at least 32 bytes. Replace __SERVER_TOKEN_DIGEST__ in [the function template](supabase/register.ts.template) with its lowercase SHA-256 hex digest, then deploy the file as index.ts under register-sanjaya with JWT verification enabled. The Edge runtime supplies its own admin key. The username uses a non-deliverable internal identifier. Registration never sends mail and never verifies ownership of a real address. No application tables are needed.
+To deploy your own account backend, create a dedicated Supabase project with email/password auth. Use a random registration secret of at least 32 bytes. Replace __SERVER_TOKEN_DIGEST__ in [the function template](supabase/register.ts.template) with its lowercase SHA-256 hex digest, then deploy the file as index.ts under register-sanjaya with JWT verification enabled. The Edge runtime supplies its own admin key. The username uses a non-deliverable internal identifier. Username registration never sends mail and never verifies ownership of a real address. No application tables are needed.
+
+### Optional account providers
+
+Username accounts work independently of the following flags. Only enable a provider after configuring and testing its real credentials in an isolated environment. Add the exact HTTPS app URL ending in /api/account to Supabase Auth redirect URLs. Use the same browser for the PKCE callback.
+
+- Email verification and password recovery require working SMTP and confirmation enabled in Supabase. Set NEXT_PUBLIC_EMAIL_AUTH=true after verifying delivery.
+- For Google OAuth, configure the Google client ID and secret in Supabase Auth and register Supabase’s displayed callback in Google. Set NEXT_PUBLIC_GOOGLE_AUTH=true after testing. Public flags require a new build.
+- Permanent self-deletion requires SUPABASE_SERVICE_ROLE_KEY on the server only. Leave it absent unless approved and protected. The endpoint resolves the current authenticated user and requires DELETE confirmation. Local text on other devices must be cleared there.
+
+[Testing report](docs/TESTING_REPORT.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Accessibility audit](docs/ACCESSIBILITY_AUDIT.md) · [Journeys](docs/USER_JOURNEY_AUDIT.md) · [Android plan](docs/APK_PLAN.md)
 
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Accessibility](docs/ACCESSIBILITY.md) · [Market comparison](docs/COMPARISON.md) · [Walkthrough](docs/DEMO.md) · [Original v1 plan](BUILD_PLAN.md)
 

@@ -2,13 +2,13 @@
 
 ## User data
 
-On-device recognition runs in the browser. Model assets are fetched from Sanjaya. Server mode explicitly sends image pixels to the application server. The Gemini option sends pixels to Google as well. Do not submit private, personal or sensitive content to Gemini. See [Google's unpaid-service terms](https://ai.google.dev/gemini-api/terms). Browser speech and microphone services may process audio or text online. Disable speech and type questions when needed.
+On-device recognition runs in the browser. Model assets are fetched from Sanjaya. Server mode explicitly sends image pixels to the application server. Live detection never uploads frames. Explicitly saved text is unencrypted browser data. Browser speech and microphone services may process audio or text online. Disable speech and type questions when needed.
 
 The app does not persist photos or scan results to a database. Coordinates are displayed in a local, fictional SOS preview only. No real contact is used. The browser may keep local language and speech preferences. Use Forget this scan, sign out, and close the tab on shared devices. Clipboard data is outside application control. The hosting layer can process request metadata.
 
 ## Account boundary
 
-Registration and login use a nickname and a password of at least 12 characters and at most 72 UTF-8 bytes. The server creates a synthetic identifier under accounts.sanjaya.invalid. No email ownership is asserted. No email recovery or Google OAuth is offered. Use a password manager. Registration is delegated to the register-sanjaya Supabase Edge Function with JWT verification and an independent server token check. The service-role credential exists only in the Edge runtime. Session cookies are HttpOnly, SameSite Strict, and Secure in production. Preference metadata is never used for authorization. Sign-out removes local cookies and requests Supabase session revocation.
+Registration and login use a nickname and a password of at least 12 characters and at most 72 UTF-8 bytes. The server creates a synthetic identifier under accounts.sanjaya.invalid. No email ownership is asserted. Email recovery and Google OAuth are disabled by default. Use a password manager. Registration is delegated to the register-sanjaya Supabase Edge Function with JWT verification and an independent server token check. Optional account deletion also needs a protected admin credential on the server. Session cookies are HttpOnly, SameSite Strict, and Secure in production. Preference metadata is never used for authorization. Sign-out removes local cookies and requests Supabase session revocation.
 
 ## Limits
 
