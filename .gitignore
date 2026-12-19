@@ -19,3 +19,8 @@ coverage/
 *.mp4
 !docs/Sanjaya-demo.mp4
 public/engines/
+*.apk
+*.idsig
+*.jks
+*.p12
+*.apk.sha256

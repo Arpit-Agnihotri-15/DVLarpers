@@ -24,6 +24,15 @@
   <a href="#local-development"><img src="docs/assets/framework.svg" alt="Next.js 16"></a>
 </p>
 
+## Try the new workflows
+
+- **Read text** → select a PDF or up to ten page images. Search a phrase, mark a section, download the text or ask “read page 2”.
+- **Describe** → analyze a scene and select **Use for comparison**. Analyze another photo and ask to compare detected counts.
+- **Activity** → tag a note, bookmark it or protect it with a passphrase. Locks cover the saved copy only. The original scan, downloads and spoken output remain accessible. There is no passphrase recovery.
+- **Settings** → save an offline backup while online. Open the tools you need before disconnecting. Browser storage limits can evict files.
+
+[Eight-phase release checklist](docs/RELEASE_STATUS.md) · [Android preview](docs/APK_PLAN.md)
+
 ## Table of contents
 
 - [Why Sanjaya](#why-sanjaya)
@@ -220,7 +229,7 @@ Username accounts use an internal, non-deliverable address. They have no email r
 | Demonstration | [Current demo steps](docs/DEMO.md) · [Earlier recorded walkthrough](docs/Sanjaya-demo.mp4) · [Phone QR](docs/phone.png) |
 | Engineering | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Performance](docs/PERFORMANCE.md) |
 | Quality | [Testing report](docs/TESTING_REPORT.md) · [User journeys](docs/USER_JOURNEY_AUDIT.md) · [Accessibility](docs/ACCESSIBILITY_AUDIT.md) |
-| Scope | [Security](docs/SECURITY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md) · [Product comparison](docs/COMPARISON.md) · [Android plan](docs/APK_PLAN.md) |
+| Scope | [Security](docs/SECURITY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md) · [Product comparison](docs/COMPARISON.md) · [Android preview](docs/APK_PLAN.md) |
 
 ## Contributing
 

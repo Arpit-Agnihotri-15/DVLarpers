@@ -10,3 +10,8 @@ node_modules
 *.tsbuildinfo
 .git
 public/engines
+*.apk
+*.idsig
+*.jks
+*.p12
+*.apk.sha256
