@@ -60,7 +60,7 @@ const content = {
     ],
     [
       "Accounts and saved text",
-      "Supabase handles account sign-in and preferences you choose to sync. Save text keeps up to 30 entries in this tab or browser, unencrypted by default. Lock individual notes with a separate passphrase. On shared devices clear Activity before signing out. Clearing site data also removes local preferences.",
+      "Supabase handles account sign-in and preferences you choose to sync. Save text keeps up to 30 entries in this tab or browser, unencrypted by default. Lock individual notes with a separate passphrase. On shared devices clear Activity before signing out. A section mark stores a document fingerprint and position locally. Remembered item names and code fingerprints stay on this browser. Use Remove section mark or Forget, or clear site data to erase all local entries and preferences.",
       "खाता और सहेजा पाठ",
       "Supabase खाता और चुनी हुई पसंद संभालता है। 30 तक पाठ इसी टैब या ब्राउज़र में डिफ़ॉल्ट रूप से बिना एन्क्रिप्शन हैं। अलग पासफ़्रेज़ से नोट लॉक करें। साझा डिवाइस पर साइन आउट से पहले गतिविधि साफ़ करें। साइट डेटा मिटाने से स्थानीय पसंद भी हटती है।",
     ],

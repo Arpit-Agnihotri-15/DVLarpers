@@ -34,7 +34,12 @@ test("Pocket OCR and inverted rotated QR on the same screen", async ({
     "sanjaya-dvlarpers",
   );
   await p.getByLabel("Item name").fill("Blue folder");
+  await p.getByLabel("Remember on this browser").check();
   await click(p, "Name this code");
+  await p.reload();
+  expect(
+    await p.evaluate(() => localStorage.getItem("sj-labels-guest")),
+  ).not.toContain("sanjaya-dvlarpers");
   await input.setInputFiles("docs/phone.png");
   await click(p, "Scan code");
   await expect(p.locator(".pocketPanel [role=status]")).toContainText(

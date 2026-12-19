@@ -171,8 +171,50 @@ export function chat(
       last &&
       /\b(it|them|they|those)\b|^(how many|where|कितने|कहाँ)$/.test(q)
     )
-      selected = find(last.question);
+      selected =
+        history
+          .slice(-6)
+          .reverse()
+          .map((turn) => find(turn.question))
+          .find((v) => v.length > 0) ?? [];
     const matches = result.items.filter((i) => selected.includes(i.name));
+    if (
+      selected.length === 2 &&
+      /left of|right of|relative to|compared (?:to|with)|के बाएँ|के दाएँ/.test(q)
+    ) {
+      const first = find(
+        q.split(
+          /left of|right of|relative to|compared (?:to|with)|के बाएँ|के दाएँ/,
+        )[0],
+      )[0];
+      const [a, b] = selected
+        .sort((a, b) => Number(b === first) - Number(a === first))
+        .map((n) => matches.filter((i) => i.name === n));
+      if (a.length !== 1 || b.length !== 1)
+        return reply(
+          t(
+            "There are multiple matches. Try a closer photo.",
+            "एक से अधिक वस्तुएँ हैं। पास से फ़ोटो लें।",
+          ),
+        );
+      const d = a[0].x - b[0].x;
+      const side = Math.abs(d) < 0.07 ? 0 : d < 0 ? 1 : 2;
+      return reply(
+        h
+          ? a[0].hindi +
+              " " +
+              b[0].hindi +
+              [" के लगभग सीध में है।", " के बाईं ओर है।", " के दाईं ओर है।"][side]
+          : "In this image, the " +
+              a[0].name +
+              [" is roughly aligned with ", " is left of ", " is right of "][
+                side
+              ] +
+              "the " +
+              b[0].name +
+              ".",
+      );
+    }
     if (/^(how many|count|कितन)/.test(q) && matches.length)
       return reply(
         t("Visible in this photo: ", "फ़ोटो में दिखे: ") + matches.length,
@@ -204,6 +246,25 @@ export function chat(
   }
   if (result?.mode === "text") {
     const lines = result.text.split("\n").filter((l) => l.trim());
+    const pages = result.text
+      .split(/(?:^|\n)(?:Page|पृष्ठ) \d+\n/)
+      .filter((v) => v.trim());
+    if (/^(how many pages|page count|कितने पृष्ठ)/.test(q))
+      return reply(t("Pages read: ", "पढ़े गए पृष्ठ: ") + pages.length);
+    const where = q.match(
+      /^(?:which page (?:contains|mentions|has)|किस पृष्ठ पर)\s+(.+)/,
+    );
+    if (where)
+      return reply(
+        pages
+          .map((v, i) =>
+            v.toLowerCase().includes(where[1])
+              ? t("Page ", "पृष्ठ ") + (i + 1)
+              : "",
+          )
+          .filter(Boolean)
+          .join(", ") || t("No matching page.", "पृष्ठ नहीं मिला।"),
+      );
     const page = q.match(/^(?:read )?(?:page|पृष्ठ)\s*(\d+)/);
     if (page) {
       const part = result.text.split(/(?:^|\n)(?:Page|पृष्ठ) \d+\n/).slice(1)[

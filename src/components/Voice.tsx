@@ -42,7 +42,7 @@ export default function Voice({
     set("");
   }
   function append(turn: Turn) {
-    save((v) => [...v.slice(-11), turn]);
+    save((v) => [...v.slice(-23), turn]);
     set(turn.text);
     say(turn.text, /[\u0900-\u097f]/.test(turn.text));
   }

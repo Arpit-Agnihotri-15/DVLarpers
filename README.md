@@ -28,11 +28,11 @@
 
 - **Read text** → select a PDF or up to ten page images. Search a phrase, mark a section, download the text or ask “read page 2”.
 - **Describe** → analyze a scene and select **Use for comparison**. Analyze another photo and ask to compare detected counts.
-- **Pocket tools** → scan a code, give it a name and scan it again to hear the name. Names stay in memory for this session. Identical codes share the same label.
+- **Pocket tools** → scan a code, give it a name and scan it again to hear the name. Choose **Remember on this browser** to keep the name after reloading. The browser stores the name and a code fingerprint. Identical codes share the same label.
 - **Activity** → tag a note, bookmark it or protect it with a passphrase. Locks cover the saved copy only. The original scan, downloads and spoken output remain accessible. There is no passphrase recovery.
 - **Settings** → save an offline backup while online. Open the tools you need before disconnecting. Browser storage limits can evict files.
 
-[Eight-phase release checklist](docs/RELEASE_STATUS.md) · [Android preview](docs/APK_PLAN.md)
+[Eight-phase release checklist](docs/RELEASE_STATUS.md) · [Android app](docs/APK_PLAN.md)
 
 ## Table of contents
 
@@ -227,10 +227,10 @@ Username accounts use an internal, non-deliverable address. They have no email r
 
 | Topic | Resources |
 | --- | --- |
-| Demonstration | [Current demo steps](docs/DEMO.md) · [Earlier recorded walkthrough](docs/Sanjaya-demo.mp4) · [Phone QR](docs/phone.png) |
+| Demonstration | [Current demo steps](docs/DEMO.md) · [Narrated demo with simulated camera feed](docs/Sanjaya-demo.mp4) · [Phone QR](docs/phone.png) |
 | Engineering | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Performance](docs/PERFORMANCE.md) |
 | Quality | [Testing report](docs/TESTING_REPORT.md) · [User journeys](docs/USER_JOURNEY_AUDIT.md) · [Accessibility](docs/ACCESSIBILITY_AUDIT.md) |
-| Scope | [Security](docs/SECURITY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md) · [Product comparison](docs/COMPARISON.md) · [Android preview](docs/APK_PLAN.md) |
+| Scope | [Security](docs/SECURITY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md) · [Product comparison](docs/COMPARISON.md) · [Android app](docs/APK_PLAN.md) |
 
 ## Contributing
 

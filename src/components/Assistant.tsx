@@ -808,7 +808,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         ) : screen === "setup" ? (
           <PreferencesPanel {...settings} setup />
         ) : screen === "tools" ? (
-          <Tools key={owner + version} {...{ h, say, stop, items, setItems }} />
+          <Tools
+            key={owner + version}
+            {...{ h, say, stop, items, setItems, owner }}
+          />
         ) : screen === "account" ? (
           <Account
             {...{ h, user, apply }}
@@ -950,7 +953,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 </p>
               )}
               {result.mode === "text" ? (
-                <Reader text={result.text} h={h} play={play} />
+                <Reader owner={owner} text={result.text} h={h} play={play} />
               ) : (
                 <Guide items={result.items} h={h} />
               )}

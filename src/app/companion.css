@@ -729,3 +729,30 @@ main .heading h1 {
   border-top: 1px solid var(--border);
   padding-block: 14px;
 }
+
+.pocketPanel form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+}
+.pocketPanel form input[type="checkbox"] {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  flex: none;
+  accent-color: #10483b;
+}
+.pocketPanel form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pocketPanel form label {
+  width: 100%;
+  margin-block: 4px;
+}
+.pocketPanel form input[type="checkbox"] {
+  padding: 0;
+  margin: 0;
+}

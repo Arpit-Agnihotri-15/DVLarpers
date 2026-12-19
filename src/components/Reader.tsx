@@ -1,11 +1,13 @@
 import { download } from "../services/download";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Item } from "../services/lens";
 export function Reader({
+  owner,
   text,
   h,
   play,
 }: {
+  owner: string;
   text: string;
   h: boolean;
   play: (s: string) => void;
@@ -18,6 +20,41 @@ export function Reader({
     .split(/\n+|(?<=[.!?।])\s+/)
     .flatMap((x) => x.match(/.{1,200}(?:\s|$)|.{1,200}/gu) || [])
     .filter((x) => x.trim());
+  const [key, storeKey] = useState("");
+  const [notice, report] = useState("");
+  useEffect(() => {
+    let live = true;
+    storeKey("");
+    bookmark(null);
+    set(0);
+    report("");
+    if (crypto.subtle)
+      void crypto.subtle
+        .digest("SHA-256", new TextEncoder().encode(owner + "|" + text))
+        .then((bytes) => {
+          if (!live) return;
+          const id =
+            "sj-section-" + Array.from(new Uint8Array(bytes)).join("-");
+          storeKey(id);
+          try {
+            const raw = localStorage.getItem(id);
+            const n = Number(raw);
+            if (
+              raw !== null &&
+              Number.isInteger(n) &&
+              n >= 0 &&
+              n < parts.length
+            ) {
+              bookmark(n);
+              set(n);
+            }
+          } catch {}
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [owner, text, parts.length]);
   const groups: [string, RegExp][] = [
     [t("Price", "मूल्य"), /₹|\$|\b(?:mrp|price|rs\.?|inr)\b|मूल्य|कीमत/i],
     [
@@ -79,7 +116,28 @@ export function Reader({
             </div>
           )}
           <div className="row">
-            <button onClick={() => bookmark(index)}>
+            <button
+              onClick={() => {
+                bookmark(index);
+                try {
+                  if (!key) throw Error();
+                  localStorage.setItem(key, String(index));
+                  report(
+                    t(
+                      "Position saved on this browser.",
+                      "स्थान इस ब्राउज़र पर सहेजा गया।",
+                    ),
+                  );
+                } catch {
+                  report(
+                    t(
+                      "Position marked for this view only.",
+                      "स्थान केवल अभी के लिए सहेजा गया।",
+                    ),
+                  );
+                }
+              }}
+            >
               {t("Mark this section", "भाग चिह्नित करें")}
             </button>
             {mark !== null && (
@@ -88,10 +146,26 @@ export function Reader({
                 {mark + 1}
               </button>
             )}
+            {mark !== null && (
+              <button
+                onClick={() => {
+                  try {
+                    if (key) localStorage.removeItem(key);
+                    bookmark(null);
+                    report("");
+                  } catch {
+                    report(t("Could not remove mark.", "चिह्न नहीं हटा।"));
+                  }
+                }}
+              >
+                {t("Remove section mark", "चिह्न हटाएँ")}
+              </button>
+            )}
             <button onClick={() => download("sanjaya.txt", text)}>
               {t("Download text", "पाठ डाउनलोड")}
             </button>
           </div>
+          {notice && <p role="status">{notice}</p>}
           <p aria-live="polite">
             {index + 1} / {parts.length} · {parts[index]}
           </p>

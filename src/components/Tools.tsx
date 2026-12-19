@@ -2,18 +2,42 @@ import { useState, useEffect, useRef } from "react";
 import { Camera, ScanText, ScanBarcode, Palette, ZoomIn } from "lucide-react";
 export default function Tools({
   h,
+  owner,
   items,
   setItems,
   say,
   stop,
 }: {
   h: boolean;
+  owner: string;
   items: Map<string, string>;
   setItems: (v: Map<string, string>) => void;
   say: (s: string) => void;
   stop: () => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
+  const key = "sj-labels-" + owner;
+  const [saved, keep] = useState(() => {
+    try {
+      return new Map<string, string>(
+        JSON.parse(localStorage.getItem(key) || "[]"),
+      );
+    } catch {
+      return new Map<string, string>();
+    }
+  });
+  const all = new Map([...saved, ...items]);
+  function persist(next: Map<string, string>) {
+    try {
+      if (next.size) localStorage.setItem(key, JSON.stringify([...next]));
+      else localStorage.removeItem(key);
+      keep(next);
+      return true;
+    } catch {
+      output(t("Storage unavailable.", "संग्रह उपलब्ध नहीं।"));
+      return false;
+    }
+  }
   const [code, identify] = useState("");
   const [zoom, set] = useState(1),
     [label, show] = useState(""),
@@ -149,8 +173,16 @@ export default function Tools({
         const { barcode } = await import("../services/barcode");
         const raw = await barcode(image, task.signal);
         if (id !== run.current) return;
-        identify(raw);
-        const name = items.get(raw);
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(owner + "|" + raw),
+        );
+        if (id !== run.current) return;
+        const fingerprint = Array.from(new Uint8Array(digest), (n) =>
+          n.toString(16).padStart(2, "0"),
+        ).join("");
+        identify(fingerprint);
+        const name = all.get(fingerprint);
         text = name
           ? t("Your label for this code is ", "इस कोड का आपका नाम है ") + name
           : t("Code contents: ", "कोड में लिखा है: ") + raw.slice(0, 1000);
@@ -181,15 +213,17 @@ export default function Tools({
           "इसी डिवाइस पर फ़ोटो जाँचें। रंग या बारकोड बीच में रखें। लिंक अपने आप नहीं खुलते।",
         )}
       </p>
-      {items.size > 0 && (
+      {all.size > 0 && (
         <details>
           <summary>
-            {t("My items", "मेरी वस्तुएँ")} ({items.size})
+            {t("My items", "मेरी वस्तुएँ")} ({all.size})
           </summary>
-          {Array.from(items, ([key, value]) => (
+          {Array.from(all, ([key, value]) => (
             <div key={key}>
               <button
                 onClick={() => {
+                  const disk = new Map(saved);
+                  if (disk.delete(key) && !persist(disk)) return;
                   const next = new Map(items);
                   next.delete(key);
                   setItems(next);
@@ -289,6 +323,12 @@ export default function Tools({
                   new FormData(e.currentTarget).get("item") || "",
                 ).trim();
                 if (name) {
+                  const disk = new Map(saved);
+                  if (new FormData(e.currentTarget).has("remember"))
+                    disk.set(code, name);
+                  else disk.delete(code);
+                  if ((disk.has(code) || saved.has(code)) && !persist(disk))
+                    return;
                   setItems(new Map(items).set(code, name));
                   output(t("Label saved. ", "नाम सहेजा गया। ") + name);
                 }
@@ -300,15 +340,23 @@ export default function Tools({
                   name="item"
                   required
                   maxLength={60}
-                  defaultValue={items.get(code) || ""}
+                  defaultValue={all.get(code) || ""}
                 />
               </label>
               <p>
                 {t(
-                  "Saved in memory until refresh or sign-out. All items with the same code share this name.",
-                  "रीफ़्रेश या साइन आउट तक ही सहेजा जाता है। एक कोड वाली सभी वस्तुओं का नाम समान होगा।",
+                  "Matching codes share a name. Saved names are readable on this browser. Use Forget to erase them.",
+                  "एक कोड का एक ही नाम होगा। सहेजे नाम इस ब्राउज़र में दिखेंगे। हटाने के लिए हटाएँ चुनें।",
                 )}
               </p>
+              <label>
+                <input
+                  type="checkbox"
+                  name="remember"
+                  defaultChecked={saved.has(code)}
+                />
+                {t("Remember on this browser", "इस ब्राउज़र में याद रखें")}
+              </label>
               <button type="submit">
                 {t("Name this code", "कोड का नाम रखें")}
               </button>

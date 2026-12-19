@@ -37,9 +37,12 @@ test("PDF pages, text search, bookmarks, export and voice navigation", async ({
   await expect(p.locator("article")).toHaveCount(1);
   await click(p, "Home tab");
   await p.locator(".ask:not(.pocket)").click();
+  await p.getByLabel("Your question").fill("which page mentions water?");
+  await click(p, "Ask");
+  await expect(p.locator(".answer").last()).toContainText("Page 2");
   await p.getByLabel("Your question").fill("read page 2");
   await click(p, "Ask");
-  await expect(p.locator(".answer")).toContainText("Water at noon");
+  await expect(p.locator(".answer").last()).toContainText("Water at noon");
   await p.getByLabel("Your question").fill("open pocket tools");
   await click(p, "Ask");
   await expect(p).toHaveURL(/#tools$/);
@@ -150,4 +153,33 @@ test("Compare two scenes and clear baseline", async ({ page: p }) => {
   await p.locator(".ask").click();
   await click(p, "Compare photos");
   await expect(p.locator(".answer")).toContainText("counts match");
+});
+
+test("Document marks reopen on the same text and can be removed", async ({
+  page: p,
+}) => {
+  for (let i = 0; i < 3; i++) {
+    await p.goto(base + "#text");
+    if (i) await p.reload();
+    await click(p, "Try sample");
+    await click(p, "Analyze photo");
+    await p.getByText("Read in sections", { exact: true }).click();
+    if (i === 0) {
+      await click(p, "Next");
+      await click(p, "Mark this section");
+      await expect(
+        p.getByText("Position saved on this browser."),
+      ).toBeVisible();
+    } else if (i === 1) {
+      await expect(
+        p.getByRole("button", { name: "Return to section 2" }),
+      ).toBeVisible();
+      await click(p, "Remove section mark");
+    } else {
+      await expect(p.getByRole("button", { name: "Next" })).toBeVisible();
+      await expect(
+        p.getByRole("button", { name: /Return to section/ }),
+      ).toHaveCount(0);
+    }
+  }
 });
