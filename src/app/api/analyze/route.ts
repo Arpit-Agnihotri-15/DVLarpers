@@ -88,18 +88,7 @@ export async function POST(req: Request) {
     count = 0;
   }
   if (++count > 40 || active >= 3) return failure(429);
-  if (req.headers.get("x-cloud-consent") === "gemini") {
-    const token = (await cookies()).get("sj-access")?.value;
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-      key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!token || !url || !key) return failure(401);
-    const auth = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    }).auth;
-    const { data, error } = await auth.getUser(token);
-    if (error || !data.user?.email?.endsWith("@accounts.sanjaya.invalid"))
-      return failure(401);
-  }
+  if (req.headers.has("x-cloud-consent")) return failure(401);
   active++;
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(38000)]);
   try {

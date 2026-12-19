@@ -21,7 +21,7 @@ export default function Voice({
   result: Result | null;
   say: (s: string, hi?: boolean) => void;
   stop: () => void;
-  open: (mode: "scene" | "text") => void;
+  open: (mode: import("./Hub").Page) => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
   const [question, ask] = useState(""),
@@ -39,6 +39,13 @@ export default function Voice({
   function respond(q: string) {
     if (!q.trim()) return;
     ask(q);
+    if (/^(live|open camera|लाइव)/i.test(q)) return open("live");
+    if (/^(home|होम)/i.test(q)) return open("home");
+    if (/^(settings|सेटिंग)/i.test(q)) return open("settings");
+    if (/^(discover|खोजें)/i.test(q)) return open("discover");
+    if (/^(sos|मदद)/i.test(q)) return open("sos");
+    if (/^(stop|रुको)/i.test(q)) return stop();
+    if (reply && /^repeat$|^दोहराएँ$/i.test(q)) return say(reply, h);
     if (/read (this|text|a\b|the)|लेबल पढ़|पाठ पढ़/i.test(q)) return open("text");
     if (result?.mode !== "scene" && /around|front|describe|सामने|आसपास/i.test(q))
       return open("scene");

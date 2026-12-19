@@ -1,4 +1,5 @@
 "use client";
+import { Reader, Guide } from "./Reader";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -22,26 +23,28 @@ import {
   RotateCw,
 } from "lucide-react";
 import { output, position, Result } from "../services/lens";
-import Account, { account, type Profile, type Preferences } from "./Account";
+import Account, { type Profile, type Preferences } from "./Account";
 import Tools from "./Tools";
 import Review, { adjust } from "./Review";
 import { UserRound, ScanBarcode, Home } from "lucide-react";
 
+import Live from "./Live";
+import PreferencesPanel, { defaults, type Options } from "./Preferences";
+import { Nav, Hub, pages, type Page } from "./Hub";
+import { Memory, type Note } from "./Memory";
+import { account } from "./Account";
+import { Video } from "lucide-react";
 import Sos from "./Sos";
 import Voice from "./Voice";
 type Mode = "scene" | "text";
-type Screen =
-  Mode | "home" | "settings" | "voice" | "guide" | "tools" | "account";
-async function prepare(file: File, reading: boolean) {
+type Screen = Page;
+async function prepare(file: File, reading: boolean, quality: number) {
   if (file.size > 25000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
     throw Error();
   const img = await createImageBitmap(file);
   try {
     const canvas = document.createElement("canvas"),
-      ratio = Math.min(
-        1,
-        (reading ? 2400 : 1600) / Math.max(img.width, img.height),
-      );
+      ratio = Math.min(1, quality / Math.max(img.width, img.height));
     canvas.width = Math.round(img.width * ratio);
     canvas.height = Math.round(img.height * ratio);
     const ctx = canvas.getContext("2d")!;
@@ -83,10 +86,86 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     main = useRef<HTMLElement>(null),
     speech = useRef(0);
   const t = (en: string, hi: string) => (h ? hi : en);
-  const title = {
+  const [o, options] = useState(defaults),
+    [notes, setNotes] = useState<Note[]>([]),
+    [paused, pause] = useState(false);
+  const last = useRef("");
+  const owner = user?.id || "guest";
+  const storageKey = "sj-memory-" + owner;
+  function change(v: Options) {
+    options(v);
+    try {
+      localStorage.setItem("sj-options-" + owner, JSON.stringify(v));
+      if (o.storage !== v.storage) {
+        localStorage.removeItem(storageKey);
+        sessionStorage.removeItem(storageKey);
+        (v.storage === "local" ? localStorage : sessionStorage).setItem(
+          storageKey,
+          JSON.stringify(notes),
+        );
+      }
+    } catch {
+      notify(t("Storage unavailable", "संग्रह उपलब्ध नहीं"));
+    }
+  }
+  function remember(items: Note[]) {
+    try {
+      (o.storage === "local" ? localStorage : sessionStorage).setItem(
+        storageKey,
+        JSON.stringify(items),
+      );
+      setNotes(items);
+    } catch {
+      notify(t("Storage unavailable", "संग्रह उपलब्ध नहीं"));
+    }
+  }
+  useEffect(() => {
+    try {
+      const v = {
+        ...defaults,
+        ...user?.prefs?.options,
+        ...JSON.parse(localStorage.getItem("sj-options-" + owner) || "{}"),
+      };
+      options(v);
+      setNotes(
+        JSON.parse(
+          (v.storage === "local" ? localStorage : sessionStorage).getItem(
+            storageKey,
+          ) || "[]",
+        ),
+      );
+    } catch {
+      options(defaults);
+      setNotes([]);
+    }
+  }, [owner]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = (
+      { normal: "100%", small: "90%", large: "115%", xl: "130%" } as Record<
+        string,
+        string
+      >
+    )[o.size];
+    root.dataset.theme = o.theme;
+    for (const key of [
+      "contrast",
+      "focus",
+      "simple",
+      "large",
+      "motion",
+    ] as const)
+      root.classList.toggle(key, o[key]);
+  }, [o]);
+  const title: Record<Page, string> = {
+    ...(Object.fromEntries(
+      Object.entries(pages).map(([k, v]) => [k, v[h ? 1 : 0]]),
+    ) as Record<Page, string>),
     tools: t("Pocket tools", "उपकरण"),
     account: t("Account", "खाता"),
-    home: t("How can I help?", "मैं कैसे मदद करूँ?"),
+    home: user
+      ? t("Hello, ", "नमस्ते, ") + (user.name || user.username)
+      : t("How can I help?", "मैं कैसे मदद करूँ?"),
     scene: t("Describe surroundings", "आसपास का वर्णन"),
     text: t("Read text", "पाठ पढ़ें"),
     settings: t("Settings", "सेटिंग्स"),
@@ -122,6 +201,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
   function profile(u: Profile | null) {
     update(u);
     if (!u) {
+      last.current = "";
       interrupt();
       save(null);
       name("Asha");
@@ -159,6 +239,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     account("session")
       .then((u) => {
         update(u);
+        if (location.search.includes("auth=")) {
+          show("account");
+          history.replaceState(null, "", "/");
+        }
       })
       .catch(() => update(null));
     try {
@@ -189,13 +273,15 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     return () => URL.revokeObjectURL(src);
   }, [file]);
   function stop() {
+    pause(false);
     speech.current++;
     window.speechSynthesis?.cancel();
     warn("");
   }
   function say(text: string, hi = h, manual = false) {
     stop();
-    if (!manual && !auto) return;
+    last.current = text;
+    if (!manual && (!auto || o.reader)) return;
     const id = speech.current;
     const fail = () => {
       if (speech.current === id)
@@ -222,7 +308,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       );
       return;
     }
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(
+      text
+        .replace(/(\d)\s*ml\b/gi, hi ? "$1 मिलीलीटर" : "$1 milliliters")
+        .replace(/(\d)\s*kg\b/gi, hi ? "$1 किलोग्राम" : "$1 kilograms"),
+    );
+    u.pitch = o.pitch;
     u.rate = rate;
     u.lang = hi ? "hi-IN" : "en-IN";
     if (voice) u.voice = voice;
@@ -248,7 +339,21 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     interrupt();
     select(null);
     notify("");
+    if (s === "sos") {
+      document.querySelector<HTMLButtonElement>("footer .danger")?.click();
+      return;
+    }
+    if (s === "logout") {
+      account("logout")
+        .then(() => {
+          profile(null);
+          show("home");
+        })
+        .catch(() => notify(t("Sign out failed", "साइन आउट विफल")));
+      return;
+    }
     show(s);
+    if (o.prompt) say(title[s]);
     local(true);
     setGemini(false);
     welcome(false);
@@ -275,7 +380,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               if (!r.ok) throw Error();
               return r.blob();
             })
-          : await prepare(source, screen === "text");
+          : await prepare(source, screen === "text", o.quality);
       if (seq.current === id) {
         select(image);
         notify(t("Photo ready.", "फ़ोटो तैयार है।"));
@@ -367,12 +472,21 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             )
           : "",
       );
+      const spoken = o.spoken === "match" ? h : o.spoken === "hi";
       const s =
         (r.unclear && r.mode === "text" && r.text
           ? t("Some text is uncertain. ", "कुछ शब्द अस्पष्ट हैं। ")
-          : "") + output(r, h);
-      say(s, r.mode === "text" && r.text ? /[\u0900-\u097f]/.test(s) : h);
+          : "") +
+        (o.brief && r.mode === "scene" && r.items.length
+          ? r.items
+              .map((i) => position(i, spoken))
+              .slice(0, 3)
+              .join(", ")
+          : output(r, spoken));
+      say(s, r.mode === "text" && r.text ? /[\u0900-\u097f]/.test(s) : spoken);
     } catch {
+      if (seq.current === id)
+        say(t("Analysis failed. Try again.", "जाँच विफल हुई।"));
       if (seq.current === id)
         notify(
           t(
@@ -407,6 +521,20 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     </button>
   );
   const home = screen === "home";
+  const nav = { screen, h, go, user: user?.username, interrupt };
+  const settings = {
+    o,
+    set: change,
+    h,
+    rate,
+    auto,
+    contact,
+    name,
+    change: (hi: boolean, auto: boolean, rate: number) =>
+      apply({ lang: hi ? "hi" : "en", auto, rate }),
+    done: () => go("home"),
+  };
+  const play = (s: string) => say(s, /[\u0900-\u097f]/.test(s), true);
   return (
     <>
       {!ready && (
@@ -418,6 +546,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       )}
       <header>
         <div className="wrap bar">
+          <Nav {...nav} drawer />
           <button className="brand" onClick={() => go("home")}>
             <img src="/mark.svg" alt="" />
             SANJAYA
@@ -448,6 +577,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </button>
         </div>
       </header>
+      <Nav {...nav} />
       <main className="wrap" tabIndex={-1} ref={main} aria-labelledby="title">
         {!home && screen !== "guide" && (
           <button className="back" onClick={() => go("home")}>
@@ -477,6 +607,9 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 "उपकरण चुनें। फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं।",
               )}
             </span>
+            <button onClick={() => go("setup")}>
+              {t("Personalize", "अपनी पसंद")}
+            </button>
             <button onClick={() => welcome(false)}>
               {t("Get started", "शुरू करें")}
             </button>
@@ -484,6 +617,32 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         )}
         {home ? (
           <>
+            <button className="liveLink" onClick={() => go("live")}>
+              <Video />
+              <span>
+                {title.live}
+                <small>
+                  {t(
+                    "Hear people and objects in view",
+                    "लोगों और वस्तुओं का वर्णन सुनें",
+                  )}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+            {o.interaction === "voice" && ask}
+            <div className="row">
+              {o.shortcuts.map((k) => (
+                <button key={k} onClick={() => go(k)}>
+                  {title[k]}
+                </button>
+              ))}
+              {notes.length > 0 && (
+                <button onClick={() => go("activity")}>
+                  {t("Recent", "हाल का")} · {notes[0].title}
+                </button>
+              )}
+            </div>
             <div className="section">
               <h2>{t("Explore", "चुनें")}</h2>
               <span>
@@ -511,7 +670,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               ))}
             </div>
             <div className="secondary">
-              {ask}
+              {o.interaction !== "voice" && ask}
               <button className="ask pocket" onClick={() => go("tools")}>
                 <span className="round">
                   <ScanBarcode />
@@ -543,13 +702,30 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               </button>
             </div>
           </>
+        ) : screen === "live" ? (
+          <>
+            {speechToggle}
+            <Live
+              key={version}
+              h={h}
+              say={say}
+              stop={stop}
+              auto={auto && !o.reader}
+              front={o.front}
+              quality={o.quality}
+            />
+          </>
+        ) : screen === "activity" ? (
+          <Memory {...{ notes, h, play }} set={remember} />
+        ) : screen === "setup" ? (
+          <PreferencesPanel {...settings} setup />
         ) : screen === "tools" ? (
           <Tools key={version} {...{ h, say, stop }} />
         ) : screen === "account" ? (
           <Account
             {...{ h, user, apply }}
             update={profile}
-            preferences={{ lang: h ? "hi" : "en", rate, auto }}
+            preferences={{ lang: h ? "hi" : "en", rate, auto, options: o }}
           />
         ) : screen === "guide" || screen === "settings" ? (
           <section className="panel">
@@ -569,20 +745,13 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             </p>
             {screen === "settings" && (
               <>
-                <label>
-                  {t(
-                    "Fictional contact alias (this session only)",
-                    "काल्पनिक नाम (केवल इस सत्र में)",
-                  )}
-                  <input
-                    value={contact}
-                    onChange={(e) => name(e.target.value)}
-                    maxLength={32}
-                  />
-                </label>
+                <PreferencesPanel {...settings} setup={false} />
+                <button onClick={() => go("activity")}>{title.activity}</button>
+                <button onClick={() => go("privacy")}>{title.privacy}</button>
                 <button
                   onClick={() => {
                     save(null);
+                    last.current = "";
                     name("Asha");
                     stop();
                     notify(t("Cleared.", "हटा दिया गया।"));
@@ -590,23 +759,6 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 >
                   {t("Clear last result and alias", "पिछला परिणाम और नाम हटाएँ")}
                 </button>
-                <label>
-                  {t("Speech speed", "आवाज़ की गति")} · {rate}×
-                  <input
-                    type="range"
-                    min={0.6}
-                    max={1.6}
-                    step={0.1}
-                    value={rate}
-                    onChange={(e) =>
-                      apply({
-                        lang: h ? "hi" : "en",
-                        auto,
-                        rate: Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
                 <button onClick={() => go("account")}>
                   <UserRound />
                   {user
@@ -620,6 +772,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           <section className="panel">
             <Voice key={version} {...{ h, result, say, stop }} open={go} />
           </section>
+        ) : screen !== "scene" && screen !== "text" ? (
+          <Hub {...nav} />
         ) : result ? (
           <>
             <section className="panel">
@@ -634,7 +788,11 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                   )}
                 </p>
               )}
-              <p className="result" role="status" dir="auto">
+              <p
+                className="result"
+                role={o.reader || !auto ? "status" : undefined}
+                dir="auto"
+              >
                 {output(result, h)}
               </p>
               {result.mode === "scene" && (
@@ -679,7 +837,68 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                   )}
                 </p>
               )}
+              {result.mode === "text" ? (
+                <Reader text={result.text} h={h} play={play} />
+              ) : (
+                <Guide items={result.items} h={h} />
+              )}
               <div className="row">
+                <button
+                  onClick={() => {
+                    remember(
+                      [
+                        {
+                          title:
+                            title[result.mode] +
+                            " · " +
+                            new Date().toLocaleDateString(),
+                          text: output(result, h),
+                        },
+                        ...notes,
+                      ].slice(0, 30),
+                    );
+                    go("activity");
+                  }}
+                >
+                  {t("Save text", "पाठ सहेजें")}
+                </button>
+                {result.mode === "text" && result.text && (
+                  <>
+                    <button
+                      onClick={() => {
+                        if (paused) window.speechSynthesis?.resume();
+                        else window.speechSynthesis?.pause();
+                        pause(!paused);
+                      }}
+                    >
+                      {paused ? t("Resume", "जारी रखें") : t("Pause", "रोकें")}
+                    </button>
+                    <button
+                      onClick={() =>
+                        play(
+                          result.text
+                            .split(/[.!?।\n]+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .join(". "),
+                        )
+                      }
+                    >
+                      {t("Hear first two sentences", "पहले दो वाक्य सुनें")}
+                    </button>
+                    <label>
+                      {t("Speed", "गति")} {rate}×
+                      <input
+                        type="range"
+                        min=".6"
+                        max="1.6"
+                        step=".1"
+                        value={rate}
+                        onChange={(e) => speed(+e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
                 <button
                   className="primary"
                   onClick={() =>
@@ -733,7 +952,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </>
         ) : (
           <section className="panel">
-            <p>
+            <p hidden={!o.instructions}>
               {t(
                 "Use your camera or gallery. Keep the subject centered and avoid glare.",
                 "कैमरे से एक फ़ोटो लें, गैलरी से चुनें या नमूना आज़माएँ।",
@@ -746,7 +965,9 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                     type="file"
                     disabled={busy}
                     accept="image/jpeg,image/png,image/webp"
-                    capture={camera ? "environment" : undefined}
+                    capture={
+                      camera ? (o.front ? "user" : "environment") : undefined
+                    }
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) choose(f);
@@ -858,7 +1079,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       </main>
       <footer>
         <div className="wrap bar">
-          {!home && (
+          {!home && screen !== "live" && (
             <button
               className="navhome"
               aria-label={t("Go home", "होम पर जाएँ")}

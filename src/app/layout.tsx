@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./companion.css";
 export const metadata = {
   title: "Sanjaya • Visual Assistant",
   description:

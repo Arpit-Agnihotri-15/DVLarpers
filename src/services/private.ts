@@ -109,3 +109,21 @@ export async function onDevice(
     image.close();
   }
 }
+export async function frame(video: HTMLVideoElement) {
+  runtime ??= load().catch((e) => {
+    runtime = undefined;
+    throw e;
+  });
+  const { ort, model } = await runtime;
+  const c = document.createElement("canvas"),
+    ratio = 640 / Math.max(video.videoWidth, video.videoHeight);
+  const w = (c.width = Math.round(video.videoWidth * ratio)),
+    h = (c.height = Math.round(video.videoHeight * ratio));
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(video, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const rgb = new Uint8Array(w * h * 3);
+  for (let j = 0; j < w * h; j++)
+    for (let k = 0; k < 3; k++) rgb[j * 3 + k] = data[j * 4 + k];
+  return infer(model, ort.Tensor, rgb, w, h);
+}
