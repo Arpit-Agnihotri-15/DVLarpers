@@ -1,35 +1,28 @@
-import { Mic, Send, Square } from "lucide-react";
+import { Send } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import { chat, lookup, topic, type Turn } from "../services/chat";
 import type { Result } from "../services/lens";
-type Recognition = {
-  lang: string;
-  start: () => void;
-  abort: () => void;
-  onerror: () => void;
-  onend: () => void;
-  onresult: (event: { results: { transcript: string }[][] }) => void;
-};
-type Engine = new () => Recognition;
+import { MicButton } from "./Microphone";
+import { localCommand, type Command } from "../services/commands";
+import { pages } from "./pages";
 export default function Voice({
   compare,
   h,
   result,
   say,
   stop,
-  open,
+  run,
 }: {
   h: boolean;
   compare: Result | null;
   result: Result | null;
   say: (s: string, hi?: boolean) => void;
   stop: () => void;
-  open: (mode: import("./Hub").Page) => void;
+  run: (command: Command) => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
   const [question, ask] = useState(""),
-    [reply, set] = useState(""),
-    [listening, listen] = useState(false);
+    [reply, set] = useState("");
   const [history, save] = useState<Turn[]>([]),
     [pending, suggest] = useState(""),
     [busy, working] = useState(false);
@@ -71,16 +64,7 @@ export default function Voice({
       if (lookupJob.current === job) working(false);
     }
   }
-  const rec = useRef<Recognition | null>(null);
-  useEffect(
-    () => () => {
-      lookupJob.current?.abort();
-      const r = rec.current;
-      rec.current = null;
-      r?.abort();
-    },
-    [],
-  );
+  useEffect(() => () => lookupJob.current?.abort(), []);
   useEffect(() => {
     document
       .querySelector(".thread article:last-child")
@@ -92,57 +76,14 @@ export default function Voice({
     ask("");
     cancel();
     stop();
-    const command = q
-      .toLowerCase()
-      .replace(/^(open|show|go to)\s+/, "")
-      .replace(/[.!?।]+$/, "");
-    const routes: Record<string, Parameters<typeof open>[0]> = {
-      camera: "live",
-      "live detection": "live",
-      "read text": "text",
-      reader: "text",
-      document: "text",
-      pdf: "text",
-      "पाठ पढ़ें": "text",
-      "describe surroundings": "scene",
-      scene: "scene",
-      photo: "scene",
-      फ़ोटो: "scene",
-      tools: "tools",
-      "pocket tools": "tools",
-      "scan code": "tools",
-      उपकरण: "tools",
-      account: "account",
-      profile: "account",
-      खाता: "account",
-      "saved notes": "activity",
-      activity: "activity",
-      गतिविधि: "activity",
-      help: "guide",
-      सहायता: "guide",
-      settings: "settings",
-      home: "home",
-      setup: "setup",
-      privacy: "privacy",
-      discover: "discover",
-    };
-    if (Object.hasOwn(routes, command)) return open(routes[command]);
-    if (/^(live|live detection|open camera|लाइव)$/i.test(q))
-      return open("live");
-    if (/^(home|होम)$/i.test(q)) return open("home");
-    if (/^(settings|सेटिंग)/i.test(q)) return open("settings");
-    if (/^(discover|खोजें)/i.test(q)) return open("discover");
-    if (/^(sos|मदद)$/i.test(q)) return open("sos");
-    if (/^(stop|रुको)$/i.test(q)) return stop();
-    if (history.length && /^(repeat|दोहराएँ)$/i.test(q))
+    const command = localCommand(q, pages);
+    if (command === "repeat" && history.length)
       return say(history.at(-1)!.text, h);
-    if (/^(read (this|text|a\b|the)|यह लेबल पढ़|पाठ पढ़)/i.test(q))
-      return open("text");
-    if (
-      result?.mode !== "scene" &&
-      /around me|in front of me|describe (this|scene)|सामने|आसपास/i.test(q)
-    )
-      return open("scene");
+    // A question about the last scan must not start a fresh camera session.
+    const followUp =
+      (command === "describe" && result?.mode === "scene") ||
+      (command === "readText" && result?.mode === "text");
+    if (command && !followUp) return run(command);
     if (/^(compare|what changed|तुलना)/i.test(q)) {
       if (
         compare?.mode !== "scene" ||
@@ -190,48 +131,6 @@ export default function Voice({
           "स्थानीय उत्तर नहीं मिला। विषय नीचे खोज सकते हैं।",
         ),
       );
-    }
-  }
-  function start() {
-    stop();
-    if (listening) {
-      rec.current?.abort();
-      rec.current = null;
-      listen(false);
-      return;
-    }
-    const w = window as Window & {
-      SpeechRecognition?: Engine;
-      webkitSpeechRecognition?: Engine;
-    };
-    const R = w.SpeechRecognition || w.webkitSpeechRecognition;
-    const fail = () => {
-      listen(false);
-      set(
-        t(
-          "Voice input unavailable. Type your question below.",
-          "आवाज़ उपलब्ध नहीं है। नीचे सवाल लिखें।",
-        ),
-      );
-    };
-    if (!R) return fail();
-    const r = (rec.current = new R());
-    r.lang = h ? "hi-IN" : "en-IN";
-    r.onresult = (e) => {
-      if (rec.current === r) respond(e.results[0][0].transcript);
-    };
-    r.onerror = () => {
-      if (rec.current === r) fail();
-    };
-    r.onend = () => {
-      if (rec.current === r) listen(false);
-    };
-    try {
-      set("");
-      listen(true);
-      r.start();
-    } catch {
-      fail();
     }
   }
   const examples =
@@ -299,19 +198,7 @@ export default function Voice({
         </div>
       )}
       <div className="row">
-        <button className="primary" onClick={start}>
-          {listening ? (
-            <>
-              <Square />
-              {t("Stop listening", "सुनना रोकें")}
-            </>
-          ) : (
-            <>
-              <Mic />
-              {t("Use microphone", "माइक इस्तेमाल करें")}
-            </>
-          )}
-        </button>
+        <MicButton question onSpeech={respond} />
         {history.at(-1)?.more && (
           <button onClick={() => respond(t("Tell me more", "और बताओ"))}>
             {t("Tell me more", "और बताओ")}

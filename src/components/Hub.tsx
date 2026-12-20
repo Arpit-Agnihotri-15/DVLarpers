@@ -1,52 +1,9 @@
 import { Information } from "./Information";
 import { useRef } from "react";
-import {
-  Menu,
-  Home,
-  Compass,
-  ScanEye,
-  Bookmark,
-  UserRound,
-  Video,
-  BookOpen,
-  Mic,
-  Settings,
-  Shield,
-  Info,
-  LifeBuoy,
-  LogOut,
-  Camera,
-  Mail,
-  FileText,
-  Siren,
-  Boxes,
-  X,
-  Accessibility,
-} from "lucide-react";
-export const pages = {
-  home: ["Home", "होम", Home],
-  discover: ["Discover", "खोजें", Compass],
-  assist: ["Assist", "सहायता", ScanEye],
-  activity: ["Activity", "गतिविधि", Bookmark],
-  account: ["Profile", "प्रोफ़ाइल", UserRound],
-  live: ["Live detection", "लाइव पहचान", Video],
-  scene: ["Describe surroundings", "आसपास का वर्णन", Camera],
-  objects: ["Object guide", "वस्तु पहचान", Boxes],
-  text: ["Read text", "पाठ पढ़ें", BookOpen],
-  voice: ["Voice assistant", "आवाज़ सहायक", Mic],
-  tools: ["Pocket tools", "उपकरण", Accessibility],
-  sos: ["Emergency assistance", "आपात सहायता", Siren],
-  settings: ["Settings", "सेटिंग्स", Settings],
-  setup: ["Personal setup", "व्यक्तिगत सेटअप", Settings],
-  guide: ["Help and support", "सहायता केंद्र", LifeBuoy],
-  about: ["About Sanjaya", "परिचय", Info],
-  contact: ["Contact us", "संपर्क करें", Mail],
-  privacy: ["Privacy policy", "गोपनीयता", Shield],
-  terms: ["Terms and conditions", "शर्तें", FileText],
-  logout: ["Sign out", "साइन आउट", LogOut],
-} as const;
-export type Page = keyof typeof pages;
-export const all = Object.keys(pages) as Page[];
+import { Menu, X } from "lucide-react";
+import { pages, all, type Page } from "./pages";
+export { pages, all, type Page } from "./pages";
+import { MicButton, useMic } from "./Microphone";
 type Props = { h: boolean; go: (p: Page) => void; screen: Page; user?: string };
 export function Nav({
   h,
@@ -56,6 +13,7 @@ export function Nav({
   drawer = false,
   interrupt,
 }: Props & { drawer?: boolean; interrupt: () => void }) {
+  const mic = useMic();
   const d = useRef<HTMLDialogElement>(null);
   const active = all.slice(0, 5).includes(screen)
     ? screen
@@ -101,7 +59,12 @@ export function Nav({
         <Menu />
         {h ? "मेनू" : "Menu"}
       </button>
-      <dialog className="drawer" aria-label={h ? "मेनू" : "Menu"} ref={d}>
+      <dialog
+        onClose={mic.cancel}
+        className="drawer"
+        aria-label={h ? "मेनू" : "Menu"}
+        ref={d}
+      >
         <button onClick={() => d.current?.close()}>
           <X />
           {h ? "बंद करें" : "Close"}
@@ -109,6 +72,12 @@ export function Nav({
         <p>
           {user || (h ? "अतिथि" : "Guest")} · {h ? "हिन्दी" : "English"}
         </p>
+        <MicButton
+          onSpeech={(q) => {
+            d.current?.close();
+            mic.command(q);
+          }}
+        />
         {links}
       </dialog>
     </>

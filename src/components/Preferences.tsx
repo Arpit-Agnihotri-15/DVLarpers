@@ -51,6 +51,7 @@ export default function Preferences({
   const t = (a: string, b: string) => (h ? b : a);
   const flag = (key: keyof Options, en: string, hi: string) => (
     <button
+      data-voice={key}
       aria-pressed={!!o[key]}
       onClick={() => set({ ...o, [key]: !o[key] })}
     >
@@ -356,9 +357,12 @@ export default function Preferences({
       {setup && (
         <div className="row">
           {step > 0 && (
-            <button onClick={() => next(step - 1)}>{t("Back", "पीछे")}</button>
+            <button data-voice="previous" onClick={() => next(step - 1)}>
+              {t("Back", "पीछे")}
+            </button>
           )}
           <button
+            data-voice={step === 6 ? "finish" : "next"}
             className="primary"
             onClick={() => {
               if (step === 6) done();

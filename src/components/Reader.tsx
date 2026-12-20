@@ -94,7 +94,9 @@ export function Reader({
       </details>
       {!!parts.length && (
         <details>
-          <summary>{t("Read in sections", "भागों में पढ़ें")}</summary>
+          <summary data-voice="sections">
+            {t("Read in sections", "भागों में पढ़ें")}
+          </summary>
           <label>
             {t("Find in document", "दस्तावेज़ में खोजें")}
             <input
@@ -170,13 +172,18 @@ export function Reader({
             {index + 1} / {parts.length} · {parts[index]}
           </p>
           <div className="row">
-            <button disabled={!index} onClick={() => set(index - 1)}>
+            <button
+              data-voice="previous"
+              disabled={!index}
+              onClick={() => set(index - 1)}
+            >
               {t("Previous", "पिछला")}
             </button>
-            <button onClick={() => play(parts[index])}>
+            <button data-voice="section" onClick={() => play(parts[index])}>
               {t("Read section", "भाग सुनें")}
             </button>
             <button
+              data-voice="next"
               disabled={index >= parts.length - 1}
               onClick={() => set(index + 1)}
             >

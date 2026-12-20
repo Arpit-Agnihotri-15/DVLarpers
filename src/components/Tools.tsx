@@ -284,19 +284,31 @@ export default function Tools({
       {source && (
         <>
           <div className="row actions">
-            <button disabled={busy} onClick={() => inspect(true)}>
+            <button
+              data-voice="toolRead"
+              disabled={busy}
+              onClick={() => inspect(true)}
+            >
               <ScanText />
               {t("Read text", "पाठ पढ़ें")}
             </button>
-            <button disabled={busy} onClick={color}>
+            <button data-voice="color" disabled={busy} onClick={color}>
               <Palette />
               {t("Center color", "बीच का रंग")}
             </button>
-            <button disabled={busy} onClick={() => inspect(false)}>
+            <button
+              data-voice="code"
+              disabled={busy}
+              onClick={() => inspect(false)}
+            >
               <ScanBarcode />
               {t("Scan code", "कोड पढ़ें")}
             </button>
-            <button aria-pressed={contrast} onClick={() => enhance(!contrast)}>
+            <button
+              data-voice="contrast"
+              aria-pressed={contrast}
+              onClick={() => enhance(!contrast)}
+            >
               {t("High contrast", "अधिक कंट्रास्ट")}
             </button>
           </div>

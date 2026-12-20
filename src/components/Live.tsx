@@ -20,6 +20,7 @@ export function report(items: Item[], h: boolean) {
 }
 export default function Live({
   controls,
+  launch,
   h,
   say,
   stop,
@@ -28,6 +29,7 @@ export default function Live({
   auto,
 }: {
   controls: React.ReactNode;
+  launch: boolean;
   h: boolean;
   say: (s: string, hi?: boolean, manual?: boolean) => void;
   stop: () => void;
@@ -66,9 +68,16 @@ export default function Live({
     set(false);
     draw([]);
     status(reason);
+    if (reason) speak.current(reason);
   }
   useEffect(() => {
     warm();
+    const begin =
+      launch && !document.hidden
+        ? window.setTimeout(() => {
+            if (!document.hidden) void start();
+          }, 0)
+        : 0;
     function hide() {
       if (document.hidden) end();
     }
@@ -78,14 +87,16 @@ export default function Live({
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", leave);
     return () => {
+      clearTimeout(begin);
       release();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", leave);
     };
   }, []);
   async function start() {
-    end();
+    release();
     set(true);
+    speak.current(t("Starting live detection.", "लाइव पहचान शुरू हो रही है।"));
     measure("");
     const id = generation.current;
     const current = () => id === generation.current;
@@ -206,6 +217,7 @@ export default function Live({
       <div className="row">
         {active ? (
           <button
+            data-voice="endCamera"
             className="danger"
             onClick={() => end(t("Camera stopped.", "कैमरा बंद है।"))}
           >
@@ -218,7 +230,7 @@ export default function Live({
               <Video />
               {t("Start camera", "कैमरा शुरू करें")}
             </button>
-            <button onClick={() => face(!selfie)}>
+            <button data-voice="flip" onClick={() => face(!selfie)}>
               <SwitchCamera />
               {selfie
                 ? t("Front camera", "सामने का कैमरा")
@@ -227,6 +239,7 @@ export default function Live({
           </>
         )}
         <button
+          data-voice="people"
           aria-pressed={people}
           onClick={() => {
             only.current = !people;

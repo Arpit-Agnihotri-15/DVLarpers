@@ -154,7 +154,7 @@ export function Memory({
               />
               <div className="row">
                 {!n.sealed && (
-                  <button onClick={() => play(n.text)}>
+                  <button data-voice="playNote" onClick={() => play(n.text)}>
                     {t("Listen", "सुनें")}
                   </button>
                 )}

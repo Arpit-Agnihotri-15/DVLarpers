@@ -16,3 +16,16 @@ All results include mode, provider and unclear. Scene adds speech, hi, objects, 
 Same-origin JSON only. Actions are register and login with username and password, session for renewal, preferences with lang, auto and rate plus optional validated options inside the preferences object, and logout. Responses return profile or null. Tokens stay in HttpOnly cookies. No image, contact alias, OCR result or location is accepted as preference metadata.
 
 Additional actions include rename and password. Email registration, recover, google and delete depend on deployment settings. GET /api/account handles the short-lived PKCE code exchange. See README for flags.
+
+## POST /api/intent
+
+Send JSON up to 2,048 bytes with exactly three fields. The response contains one allowlisted tool, such as `{"tool":"describe"}`. The server performs no app action. The client checks the tool again before dispatch.
+
+```json
+{"transcript":"Kya mere saamne kuch hai?","currentPage":"home","lang":"hi"}
+```
+
+- `transcript` contains 1–240 characters. The page must be a known destination. Language is `en` or `hi`.
+- The client matches common commands first. Unmatched Talk requests require session opt-in and the header `x-intent-consent: anthropic` to use the configured provider. No audio, image, account information or chat history is included.
+- Unknown commands, missing provider configuration, invalid model output and provider timeouts return `clarify`. The client supplies localized wording. SOS confirmations stay in the open dialog and never use this route.
+- Cross-site requests, unsupported media types and invalid payloads are rejected. Provider calls have a five-second timeout and per-instance limits of three concurrent calls and 40 requests per minute. Apply deployment-wide limits separately.

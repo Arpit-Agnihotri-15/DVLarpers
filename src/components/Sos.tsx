@@ -1,3 +1,5 @@
+import { MicButton, useMic } from "./Microphone";
+import { normalize } from "../services/commands";
 import { useRef, useState } from "react";
 import { Siren, MapPin } from "lucide-react";
 export default function Sos({
@@ -6,14 +8,17 @@ export default function Sos({
   say,
   stop,
   contact,
+  buttonRef,
 }: {
   h: boolean;
   interrupt: () => void;
   say: (s: string) => void;
   stop: () => void;
   contact: string;
+  buttonRef: React.Ref<HTMLButtonElement>;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
+  const mic = useMic();
   const dialog = useRef<HTMLDialogElement>(null),
     cancel = useRef<HTMLButtonElement>(null),
     seq = useRef(0);
@@ -22,12 +27,14 @@ export default function Sos({
   const done = stage === "done",
     pending = stage === "pending";
   function clear() {
+    mic.cancel();
     seq.current++;
     set("ask");
     locate("");
     stop();
   }
   function finish(value = "") {
+    mic.cancel();
     seq.current++;
     locate(value);
     set("done");
@@ -68,9 +75,11 @@ export default function Sos({
   }
   function request() {
     if (pending || done) return;
+    mic.cancel();
     stop();
     const id = ++seq.current;
     set("pending");
+    say(message("pending", ""));
     cancel.current?.focus();
     function failed(s: string) {
       if (seq.current === id) {
@@ -94,14 +103,46 @@ export default function Sos({
       failed("error");
     }
   }
+  const prompt = t(
+    "Demo SOS for " +
+      contact +
+      ". No message will be sent. Tap Talk and say yes to preview without location, with location to include it, or cancel.",
+    contact +
+      " के लिए डेमो SOS। संदेश नहीं जाएगा। बोलें दबाकर बिना स्थान के लिए हाँ, स्थान के लिए स्थान के साथ, या रद्द करें कहें।",
+  );
+  function confirm(input: string) {
+    if (!dialog.current?.open) return;
+    const q = normalize(input);
+    if (
+      /^(cancel|no|stop|close|back|रद्द करें|रद्द करो|नहीं|बंद करें|रुको|वापस)$/.test(q)
+    ) {
+      clear();
+      dialog.current.close();
+    } else if (pending || done) say(message(stage, coords));
+    else if (
+      /^(yes|confirm|without location|yes without location|हाँ|हां|haan|बिना स्थान)$/.test(
+        q,
+      )
+    )
+      finish();
+    else if (
+      /^(with location|yes with location|confirm with location|स्थान के साथ|लोकेशन के साथ)$/.test(
+        q,
+      )
+    )
+      request();
+    else say(prompt);
+  }
   return (
     <>
       <button
+        ref={buttonRef}
         className="danger"
         onClick={() => {
           interrupt();
           clear();
           dialog.current?.showModal();
+          say(prompt);
           cancel.current?.focus();
         }}
       >
@@ -112,7 +153,10 @@ export default function Sos({
         ref={dialog}
         aria-labelledby="sos-heading"
         aria-describedby="notice"
-        onClose={clear}
+        onClose={() => {
+          clear();
+          say(t("SOS preview closed.", "SOS पूर्वावलोकन बंद हुआ।"));
+        }}
         onCancel={clear}
       >
         <h2 id="sos-heading">
@@ -145,6 +189,8 @@ export default function Sos({
           >
             {done ? t("Close", "बंद करें") : t("Cancel", "रद्द करें")}
           </button>
+          <MicButton onSpeech={confirm} />
+          {!pending && !done && <p>{prompt}</p>}
           {!pending && !done && (
             <>
               <button className="primary" onClick={request}>

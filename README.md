@@ -143,6 +143,26 @@ Open **Menu → Personal setup** for a seven-step walkthrough. You can revisit i
 
 See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow and screen reader testing notes.
 
+### Talk from any web screen
+
+Tap **Talk** in the bottom bar and say one command after the high tone. A lower tone marks the end. Tap again to interrupt speech or cancel listening. The menu and SOS dialog have their own Talk button. There is no background microphone. For a question about an existing scan, use **Ask Sanjaya → Use microphone** or type the question there.
+
+| What you want | English | हिन्दी |
+| --- | --- | --- |
+| Open a screen without starting its camera | Open Read text · Open settings | पाठ पढ़ें खोलें · सेटिंग्स खोलें |
+| Take one photo and analyze it on this device | Read text · What’s in front of me? | पाठ पढ़ें · मेरे सामने क्या है? |
+| Control live detection | Start live · People only · Stop camera | लाइव शुरू करें · केवल लोग · कैमरा रोकें |
+| Control speech | Repeat · Slower · Faster · Stop | दोहराओ · धीरे बोलो · तेज बोलो · रुको |
+| Change language | Hindi · English | हिंदी · अंग्रेज़ी |
+| Navigate | Go back · Home · Help | वापस · होम · सहायता |
+| Practice an alert | SOS, then Yes or Cancel | एस ओ एस, फिर हाँ या रद्द करें |
+
+Hold the camera steady for about two seconds after permission is granted. Say **Open Read text** or **Open Describe surroundings** to use the gallery, **Try sample** and **Analyze photo**, or **Guided camera** and **Capture now**. Server analysis still requires choosing the server mode. Voice commands cannot grant browser permissions, submit account forms or delete notes.
+
+**Yes** previews Demo SOS without location. Only a separate **With location** confirmation in the dialog requests it. Nothing is dispatched.
+
+Browser speech recognition can require internet access. Common commands are matched locally once the browser returns a transcript. If microphone input is unavailable, type a command in **Ask Sanjaya**. Use **Settings → Screen reader mode** for polite announcements without automatic app speech.
+
 ## Privacy and safety
 
 | Action | Where the data goes |
@@ -150,6 +170,7 @@ See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow 
 | Live detection, Pocket tools or **On device** scans | The browser downloads model files. Image processing stays on the device. |
 | **Sanjaya server** scan | Choosing this mode and pressing **Analyze photo** sends a processed image to the app server. The app does not save it to an account. |
 | Voice input and speech | Browser or device speech services may process audio or text online. For sensitive material, type and switch speech off. |
+| Optional AI commands | With session consent, unmatched Talk transcripts, language and current screen go to Sanjaya and Anthropic. The app does not save them. Provider data policies apply. |
 | **Search Wikipedia** | After confirmation, the browser sends the displayed topic directly to Wikipedia. The request excludes images and previous turns. Chat clears when you leave or clear it. |
 | Saved text and accounts | Saved text stays in the tab by default. Notes are readable unless you lock them individually with a passphrase. Browser storage is optional. Supabase handles sign-in and preferences you choose to sync. |
 | Demo SOS | Coordinates stay in the preview and clear when you close it. No alert leaves the app. |
@@ -225,6 +246,10 @@ These are single observations using a simulated camera stream and a phone-sized 
 ## Deployment and accounts
 
 Import this repository into Vercel using the Next.js preset, repository root and Node runtime. Allow npm lifecycle scripts so the model assets are installed. Build with `npm run build`. After deployment, verify the [API samples](docs/API.md) and test camera permissions over HTTPS.
+
+### Optional free-form voice commands
+
+Set `ANTHROPIC_API_KEY` in the server environment and redeploy. For local testing use `.env.local`. The default model is `claude-haiku-4-5`, configurable with `ANTHROPIC_MODEL`. Never use a public key variable. Turn on **Settings → Free-form AI commands** for the current session. Keep it off for sensitive speech. If the key is missing, the control stays hidden and the built-in commands still work. Configure provider spending limits and deployment rate limits before offering this paid feature publicly.
 
 <details>
 <summary><strong>Optional Supabase account setup</strong></summary>

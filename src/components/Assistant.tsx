@@ -1,4 +1,14 @@
 "use client";
+import { MicButton, MicContext, useMicrophone } from "./Microphone";
+import {
+  destinations,
+  normalize,
+  localCommand,
+  localControl,
+  isCommand,
+  type Command,
+  type Destination,
+} from "../services/commands";
 import { Information } from "./Information";
 import { Reader, Guide } from "./Reader";
 import { Offline } from "./Offline";
@@ -42,6 +52,10 @@ import Sos from "./Sos";
 import Voice from "./Voice";
 type Mode = "scene" | "text";
 type Screen = Page;
+// Mention recognizable sharp objects first. A single image cannot establish
+// safe passage, distance, or the absence of other hazards.
+const priority = (name: string) =>
+  /^(knife|scissors)$/.test(name) ? 2 : Number(name === "person");
 async function prepare(file: File, reading: boolean, quality: number) {
   if (file.size > 25000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
     throw Error();
@@ -66,7 +80,13 @@ async function prepare(file: File, reading: boolean, quality: number) {
     img.close();
   }
 }
-export default function Assistant({ cloud }: { cloud: boolean }) {
+export default function Assistant({
+  cloud,
+  intentAvailable,
+}: {
+  cloud: boolean;
+  intentAvailable: boolean;
+}) {
   const [detailed, detail] = useState(false);
   const [pending, setPending] = useState(false);
   const [user, update] = useState<Profile | null>(null),
@@ -94,7 +114,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
   const [o, options] = useState(defaults),
     [notes, setNotes] = useState<Note[]>([]),
     [paused, pause] = useState(false);
-  const last = useRef("");
+  const last = useRef(""),
+    lastHi = useRef(false);
   const [compare, baseline] = useState<Result | null>(null);
   const [items, setItems] = useState(new Map<string, string>());
   const owner = user?.id || "guest";
@@ -207,6 +228,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     }
   }
   function profile(u: Profile | null) {
+    allowAI(false);
+    cancelIntent();
     setItems(new Map());
     update(u);
     if (!u) {
@@ -227,6 +250,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         )}
       </p>
       <p>{privacy}</p>
+      <p>
+        {t(
+          "Tap Talk, wait for the tone and say one command. Try “start live”, “stop camera”, “describe”, “read text”, “go back”, “repeat”, “slower” or “Hindi”. Say “open read text” to choose a photo instead of capturing one. Tap Talk again to interrupt. Your browser may send audio to its speech service.",
+          "बोलें दबाएँ और संकेत के बाद एक आदेश दें। जैसे “लाइव शुरू करें”, “कैमरा रोकें”, “आसपास बताओ”, “पाठ पढ़ें”, “वापस”, “दोहराओ”, “धीरे बोलो” या “अंग्रेज़ी”। फ़ोटो चुनने के लिए “पाठ पढ़ें खोलें” कहें। बोलना रोकने के लिए फिर दबाएँ। ब्राउज़र आवाज़ अपनी सेवा को भेज सकता है।",
+        )}
+      </p>
       <p>
         {t(
           "Demo SOS lets you practice asking for help. Location is optional and stays on this screen. No message is sent.",
@@ -289,7 +318,9 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     window.speechSynthesis?.cancel();
     warn("");
   }
-  function say(text: string, hi = h, manual = false) {
+  function say(text: string, hi = h, manual = false, atRate = rate) {
+    if (mic.recognition.current) return;
+    lastHi.current = hi;
     stop();
     last.current = text;
     if (!manual && (!auto || o.reader)) return;
@@ -325,7 +356,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         .replace(/(\d)\s*kg\b/gi, hi ? "$1 किलोग्राम" : "$1 kilograms"),
     );
     u.pitch = o.pitch;
-    u.rate = rate;
+    u.rate = atRate;
     u.lang = hi ? "hi-IN" : "en-IN";
     if (voice) u.voice = voice;
     u.onerror = fail;
@@ -336,6 +367,10 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     }
   }
   function interrupt() {
+    mic.cancel();
+    cancelIntent();
+    setLaunch(false);
+    setFeedback("");
     seq.current++;
     request.current?.abort();
     request.current = null;
@@ -361,14 +396,11 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
-  function go(s: Screen, push = true) {
+  function go(s: Screen, push = true, back = false, voiceNavigation = false) {
+    if (s === "sos") return sosButton.current?.click();
     interrupt();
     select(null);
     notify("");
-    if (s === "sos") {
-      document.querySelector<HTMLButtonElement>("footer .danger")?.click();
-      return;
-    }
     if (s === "logout") {
       account("logout")
         .then(() => {
@@ -378,9 +410,14 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         .catch(() => notify(t("Sign out failed", "साइन आउट विफल")));
       return;
     }
+    if (screen !== s && !back) {
+      if (!push && historyStack.current.at(-1) === s)
+        historyStack.current.pop();
+      else historyStack.current = [...historyStack.current.slice(-7), screen];
+    }
     if (push && location.hash !== "#" + s) history.pushState(null, "", "#" + s);
     show(s);
-    if (o.prompt) say(title[s]);
+    if (o.prompt && !voiceNavigation) say(title[s]);
     local(true);
     setGemini(false);
     welcome(false);
@@ -395,7 +432,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       notify(t("Preferences are temporary.", "सेटिंग्स अस्थायी हैं।"));
     }
   }
-  async function choose(source: File | string) {
+  async function choose(source: File | string, quick = false) {
     interrupt();
     const id = seq.current;
     select(null);
@@ -411,6 +448,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       if (seq.current === id) {
         select(image);
         notify(t("Photo ready.", "फ़ोटो तैयार है।"));
+        if (quick) await analyze(image);
       }
     } catch {
       if (seq.current === id)
@@ -486,9 +524,11 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
       if (seq.current === id) loading(false);
     }
   }
-  async function analyze() {
-    if (!file || busy || pending) return;
-    if (!device && file.size > 4000000) {
+  async function analyze(fileOverride?: Blob) {
+    const image = fileOverride ?? file;
+    const useDevice = !!fileOverride || device;
+    if (!image || busy || pending) return;
+    if (!useDevice && image.size > 4000000) {
       notify(
         t(
           "This image is too large for upload. Crop it or use On device.",
@@ -503,18 +543,22 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
     const data = new FormData();
     data.set(
       "image",
-      file,
-      file.type === "image/png" ? "image.png" : "image.jpg",
+      image,
+      image.type === "image/png" ? "image.png" : "image.jpg",
     );
     data.set("mode", screen);
     loading(true);
     notify(t("Analyzing photo…", "फ़ोटो की जाँच हो रही है…"));
-    const timer = setTimeout(() => controller.abort(), device ? 120000 : 40000);
+    if (fileOverride) say(t("Analyzing photo.", "फ़ोटो की जाँच हो रही है।"));
+    const timer = setTimeout(
+      () => controller.abort(),
+      useDevice ? 120000 : 40000,
+    );
     try {
       let r: Result;
-      if (device) {
+      if (useDevice) {
         const { onDevice } = await import("../services/private");
-        r = await onDevice(file, screen as Mode, controller.signal, detailed);
+        r = await onDevice(image, screen as Mode, controller.signal, detailed);
         controller.signal.throwIfAborted();
       } else {
         if (gemini && !(await account("session"))) {
@@ -549,8 +593,9 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         (r.unclear && r.mode === "text" && r.text
           ? t("Some text is uncertain. ", "कुछ शब्द अस्पष्ट हैं। ")
           : "") +
-        (o.brief && r.mode === "scene" && r.items.length
-          ? r.items
+        ((o.brief || fileOverride) && r.mode === "scene" && r.items.length
+          ? [...r.items]
+              .sort((a, b) => priority(b.name) - priority(a.name))
               .map((i) => position(i, spoken))
               .slice(0, 3)
               .join(", ")
@@ -582,8 +627,181 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         .then((v) => v.warmText())
         .catch(() => {});
   }, [file, device, detailed, screen]);
+  const [useAI, allowAI] = useState(false);
+  const [launch, setLaunch] = useState(false);
+  const sosButton = useRef<HTMLButtonElement>(null);
+  const historyStack = useRef<Page[]>([]);
+  const intent = useRef<AbortController | null>(null);
+  const [feedback, setFeedback] = useState("");
+  function report(message: string, hi = h) {
+    setFeedback(message);
+    say(message, hi);
+  }
+  function cancelIntent() {
+    intent.current?.abort();
+    intent.current = null;
+  }
+  const mic = useMicrophone(
+    h,
+    () => {
+      cancelIntent();
+      stop();
+      setFeedback("");
+    },
+    report,
+    handleSpeech,
+  );
+  useEffect(() => {
+    function hide() {
+      if (document.hidden) cancelIntent();
+    }
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", cancelIntent);
+    return () => {
+      cancelIntent();
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", cancelIntent);
+    };
+  }, []);
+  function navigate(page: Page, launchCamera = false, back = false) {
+    go(page, true, back, true);
+    setLaunch(launchCamera);
+    const message =
+      page === "text"
+        ? t(
+            "Read text. Point the camera at the label.",
+            "पाठ पढ़ें। कैमरा लेबल की ओर रखें।",
+          )
+        : page === "scene"
+          ? t(
+              "Describe surroundings. Hold still.",
+              "आसपास का वर्णन। कैमरा स्थिर रखें।",
+            )
+          : title[page];
+    report(message);
+  }
+  function adjustRate(delta: number) {
+    const next = Math.min(
+      1.6,
+      Math.max(0.6, Math.round((rate + delta) * 10) / 10),
+    );
+    apply({ lang: h ? "hi" : "en", auto, rate: next });
+    const message = t("Speech speed ", "आवाज़ की गति ") + next + "×";
+    setFeedback(message);
+    say(
+      last.current || message,
+      last.current ? lastHi.current : h,
+      false,
+      next,
+    );
+  }
+  function switchLanguage(hi: boolean) {
+    interrupt();
+    apply({ lang: hi ? "hi" : "en", auto, rate });
+    report(hi ? "भाषा हिंदी है।" : "Language set to English.", hi);
+  }
+  const clarify = () =>
+    report(
+      t(
+        "Which command? Try read text, describe, start live or help.",
+        "कौन सा आदेश? पाठ पढ़ें, आसपास बताओ, लाइव शुरू करें या सहायता कहें।",
+      ),
+    );
+  const actions: Record<Exclude<Command, Destination>, () => void> = {
+    startLive: () => navigate("live", true),
+    stopLive: () => {
+      interrupt();
+      report(t("Camera stopped.", "कैमरा बंद है।"));
+    },
+    describe: () => navigate("scene", true),
+    readText: () => navigate("text", true),
+    sos: () => go("sos"),
+    back: () => navigate(historyStack.current.pop() || "home", false, true),
+    stop: () => {
+      stop();
+      setFeedback(t("Speech stopped.", "आवाज़ रुकी।"));
+    },
+    cancel: () => {
+      interrupt();
+      report(t("Canceled.", "रद्द हुआ।"));
+    },
+    repeat: () => {
+      if (last.current) report(last.current, lastHi.current);
+      else if (result) report(output(result, h));
+      else report(title[screen]);
+    },
+    slower: () => adjustRate(-0.2),
+    faster: () => adjustRate(0.2),
+    hindi: () => switchLanguage(true),
+    english: () => switchLanguage(false),
+    help: () => {
+      go("guide", true, false, true);
+      report(
+        t(
+          "Help. Say start live, read text, describe, settings, repeat, slower, stop or go back.",
+          "सहायता। लाइव शुरू करें, पाठ पढ़ें, आसपास बताओ, सेटिंग्स, दोहराओ, धीरे बोलो, रुको या वापस कहें।",
+        ),
+      );
+    },
+    clarify,
+  };
+  function run(command: Command) {
+    if (destinations.includes(command as Destination))
+      navigate(command as Destination);
+    else actions[command as keyof typeof actions]();
+  }
+  async function handleSpeech(input: string) {
+    const control = localControl(input);
+    const target =
+      control &&
+      main.current?.querySelector<HTMLElement>(
+        '[data-voice="' + control + '"]',
+      );
+    if (
+      target &&
+      target.getClientRects().length &&
+      !target.matches(":disabled")
+    ) {
+      const label = target.innerText.trim();
+      report(label);
+      target.click();
+      return;
+    }
+    if (/^(read (it )?again|फिर से पढ़ें)$/.test(normalize(input)) && result)
+      return report(
+        output(result, h),
+        result.mode === "text" ? /[\u0900-\u097f]/.test(result.text) : h,
+      );
+    const local = localCommand(input, pages);
+    if (local) return run(local);
+    if (!intentAvailable || !useAI || !navigator.onLine || input.length > 240)
+      return clarify();
+    const job = (intent.current = new AbortController());
+    setFeedback(t("Understanding…", "समझ रहे हैं…"));
+    try {
+      const response = await fetch("/api/intent", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-intent-consent": "anthropic",
+        },
+        body: JSON.stringify({
+          transcript: input,
+          currentPage: screen,
+          lang: h ? "hi" : "en",
+        }),
+        signal: AbortSignal.any([job.signal, AbortSignal.timeout(6500)]),
+      });
+      const tool = response.ok && (await response.json()).tool;
+      if (!job.signal.aborted) run(isCommand(tool) ? tool : "clarify");
+    } catch {
+      if (!job.signal.aborted) clarify();
+    } finally {
+      if (intent.current === job) intent.current = null;
+    }
+  }
   const speechToggle = (
-    <button aria-pressed={auto} onClick={toggle}>
+    <button data-voice="speech" aria-pressed={auto} onClick={toggle}>
       {auto ? <Volume2 /> : <VolumeX />}
       {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
     </button>
@@ -620,7 +838,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
   };
   const play = (s: string) => say(s, /[\u0900-\u097f]/.test(s), true);
   return (
-    <>
+    <MicContext.Provider value={mic}>
       {!ready && (
         <div className="splash" aria-hidden="true">
           <img src="/mark.svg" alt="" />
@@ -677,7 +895,12 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           )}
           <h1 id="title">{title[screen]}</h1>
           {home && (
-            <button className="glass" aria-pressed={auto} onClick={toggle}>
+            <button
+              data-voice="speech"
+              className="glass"
+              aria-pressed={auto}
+              onClick={toggle}
+            >
               {auto ? <Volume2 /> : <VolumeX />}
               {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
             </button>
@@ -687,8 +910,8 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           <div className="intro">
             <span>
               {t(
-                "Choose a tool. Photos stay on your device by default.",
-                "उपकरण चुनें। फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं।",
+                "Photos stay on your device by default. Talk may send audio to your browser’s speech service.",
+                "फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है।",
               )}
             </span>
             <button onClick={() => go("setup")}>
@@ -793,6 +1016,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
         ) : screen === "live" ? (
           <>
             <Live
+              launch={launch}
               controls={speechToggle}
               key={version}
               h={h}
@@ -843,6 +1067,26 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
             </p>
             {screen === "settings" && (
               <>
+                {intentAvailable && (
+                  <section className="panel">
+                    <h2>{t("Voice commands", "आवाज़ से नियंत्रण")}</h2>
+                    <p>
+                      {t(
+                        "For this session, send unmatched Talk commands, page name and language to Sanjaya and Anthropic. Leave out personal details. No recordings or photos are included.",
+                        "इस सत्र में अनजान आदेश का पाठ, पेज और भाषा संजय और Anthropic को भेजें। निजी जानकारी न बोलें। रिकॉर्डिंग और फ़ोटो शामिल नहीं हैं।",
+                      )}
+                    </p>
+                    <button
+                      aria-pressed={useAI}
+                      onClick={() => {
+                        cancelIntent();
+                        allowAI(!useAI);
+                      }}
+                    >
+                      {t("Free-form AI commands", "AI से आदेश समझें")}
+                    </button>
+                  </section>
+                )}
                 <PreferencesPanel {...settings} setup={false} />
                 <Offline h={h} />
                 <div className="row">
@@ -884,7 +1128,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               compare={compare}
               key={version}
               {...{ h, result, say, stop }}
-              open={go}
+              run={run}
             />
           </section>
         ) : screen !== "scene" && screen !== "text" ? (
@@ -1124,6 +1368,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 </label>
               ))}
               <button
+                data-voice="sample"
                 disabled={busy}
                 onClick={() =>
                   choose(screen === "scene" ? "/scene.jpg" : "/label.png")
@@ -1143,6 +1388,7 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
                 front={o.front}
                 say={say}
                 stop={stop}
+                quick={launch}
                 take={choose}
               />
             )}
@@ -1233,13 +1479,25 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               <button
                 className="wide primary"
                 disabled={!file || pending}
-                onClick={analyze}
+                data-voice="analyze"
+                onClick={() => analyze()}
               >
                 {t("Analyze photo", "फ़ोटो जाँचें")}
               </button>
             )}
           </section>
         )}
+        <div
+          className={feedback ? "announcement status" : "announcement"}
+          aria-live={
+            o.reader || !auto || voiceError || (!feedback && !o.prompt)
+              ? "polite"
+              : "off"
+          }
+          aria-atomic="true"
+        >
+          {feedback || (ready && title[screen])}
+        </div>
         <div role="status" className="status">
           {[status, voiceError].filter(Boolean).join(" ")}
         </div>
@@ -1255,11 +1513,20 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
               <Home />
             </button>
           )}
-          <button onClick={stop}>
+          <button
+            onClick={() => {
+              mic.cancel();
+              cancelIntent();
+              stop();
+              setFeedback("");
+            }}
+          >
             <Square />
             {t("Stop speech", "आवाज़ रोकें")}
           </button>
+          <MicButton />
           <Sos
+            buttonRef={sosButton}
             {...{ h, interrupt, say, stop }}
             contact={contact.trim() || "Asha"}
           />
@@ -1271,6 +1538,6 @@ export default function Assistant({ cloud }: { cloud: boolean }) {
           </small>
         </div>
       </footer>
-    </>
+    </MicContext.Provider>
   );
 }

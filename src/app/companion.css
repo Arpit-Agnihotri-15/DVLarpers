@@ -756,3 +756,42 @@ main .heading h1 {
   padding: 0;
   margin: 0;
 }
+
+.announcement:not(.status) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+button.talk {
+  min-width: 100px;
+}
+button.talk[aria-pressed="true"] {
+  background: #f5ca72;
+  color: #10372f;
+}
+footer .bar > small {
+  flex: 1 1 190px;
+}
+@media (max-width: 760px) {
+  footer .bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  footer .bar > button {
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 2px;
+    gap: 3px;
+    line-height: 1.15;
+  }
+  footer .bar > .talk svg {
+    display: block;
+  }
+  footer .bar > small {
+    width: 100%;
+    max-width: none;
+    order: 3;
+    text-align: center;
+  }
+}

@@ -44,14 +44,17 @@ export default function Coach({
   say,
   stop,
   take,
+  quick,
 }: {
   h: boolean;
   front: boolean;
   say: (s: string) => void;
   stop: () => void;
-  take: (file: File) => void;
+  take: (file: File, analyze: boolean) => void;
+  quick: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null),
+    oneShot = useRef(quick),
     stream = useRef<MediaStream | null>(null),
     gen = useRef(0),
     timer = useRef(0),
@@ -68,6 +71,7 @@ export default function Coach({
     if (video.current) video.current.srcObject = null;
   }
   function end() {
+    oneShot.current = false;
     release();
     stop();
     set(false);
@@ -77,9 +81,16 @@ export default function Coach({
     function hide() {
       if (document.hidden) end();
     }
+    const launch =
+      oneShot.current && !document.hidden
+        ? window.setTimeout(() => {
+            if (!document.hidden && oneShot.current) void start();
+          }, 0)
+        : 0;
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", end);
     return () => {
+      clearTimeout(launch);
       release();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", end);
@@ -92,19 +103,20 @@ export default function Coach({
     c.width = v.videoWidth;
     c.height = v.videoHeight;
     c.getContext("2d")!.drawImage(v, 0, 0);
+    const analyze = oneShot.current;
     end();
     const id = gen.current;
     c.toBlob(
       (b) => {
         if (id === gen.current && b)
-          take(new File([b], "capture.jpg", { type: "image/jpeg" }));
+          take(new File([b], "capture.jpg", { type: "image/jpeg" }), analyze);
       },
       "image/jpeg",
       0.96,
     );
   }
   async function start() {
-    end();
+    release();
     set(true);
     const id = gen.current;
     msg(t("Waiting for permission…", "अनुमति की प्रतीक्षा…"));
@@ -130,13 +142,28 @@ export default function Coach({
       c.width = 192;
       c.height = 144;
       const ctx = c.getContext("2d", { willReadFrequently: true })!;
+      const opened = performance.now();
       let last = -1,
         repeat = 0,
         prev: Uint8ClampedArray | undefined,
         stamp = -1;
       timer.current = window.setInterval(() => {
+        if (oneShot.current && performance.now() - opened > 10000) {
+          end();
+          const error = t(
+            "No frame. Try again.",
+            "फ़्रेम नहीं मिला। फिर कोशिश करें।",
+          );
+          msg(error);
+          say(error);
+          return;
+        }
         if (v.readyState < 2 || stamp === v.currentTime) return;
         stamp = v.currentTime;
+        if (oneShot.current) {
+          if (performance.now() - opened >= 1800) capture();
+          return;
+        }
         ctx.drawImage(v, 0, 0, 192, 144);
         const data = ctx.getImageData(0, 0, 192, 144).data;
         let motion = 0;
@@ -193,16 +220,20 @@ export default function Coach({
   }
   return (
     <section className="coach">
+      <video hidden={!active} muted playsInline ref={video} />
       {active ? (
         <>
-          <video muted playsInline ref={video} />
           <div className="row">
-            <button onClick={capture}>{t("Capture now", "फ़ोटो लें")}</button>
-            <button onClick={end}>{t("Stop camera", "कैमरा रोकें")}</button>
+            <button data-voice="capture" onClick={capture}>
+              {t("Capture now", "फ़ोटो लें")}
+            </button>
+            <button data-voice="endCamera" onClick={end}>
+              {t("Stop camera", "कैमरा रोकें")}
+            </button>
           </div>
         </>
       ) : (
-        <button className="wide" onClick={start}>
+        <button data-voice="guided" className="wide" onClick={start}>
           {t("Guided camera", "कैमरा मार्गदर्शन")}
         </button>
       )}
