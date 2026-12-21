@@ -7,14 +7,22 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "playwright test",
-    "lint": "tsc --noEmit",
-    "postinstall": "node scripts/models.mjs"
+    "lint": "npm run typecheck && eslint src",
+    "postinstall": "node scripts/models.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "audit:web": "lhci autorun",
+    "secrets": "gitleaks git --redact --no-banner",
+    "supabase": "supabase"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
+    "@sentry/browser": "^11.29.0",
     "@supabase/supabase-js": "^2.120.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/hin": "^1.0.0",
     "@zxing/library": "^0.23.0",
+    "gsap": "^3.15.1",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "onnxruntime-web": "^1.22.0",
@@ -27,11 +35,21 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.18.0",
     "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "jsdom": "^27.4.0",
+    "msw": "^2.15.0",
     "prettier": "^3.10.3",
-    "typescript": "^5.9.3"
+    "supabase": "^3.7.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

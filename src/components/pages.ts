@@ -31,7 +31,7 @@ export const pages = {
   text: ["Read text", "पाठ पढ़ें", BookOpen],
   voice: ["Voice assistant", "आवाज़ सहायक", Mic],
   tools: ["Pocket tools", "उपकरण", Accessibility],
-  sos: ["Emergency assistance", "आपात सहायता", Siren],
+  sos: ["SOS demo", "एसओएस डेमो", Siren],
   settings: ["Settings", "सेटिंग्स", Settings],
   setup: ["Personal setup", "व्यक्तिगत सेटअप", Settings],
   guide: ["Help and support", "सहायता केंद्र", LifeBuoy],

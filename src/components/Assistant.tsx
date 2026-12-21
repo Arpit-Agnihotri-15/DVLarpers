@@ -1,4 +1,7 @@
 "use client";
+import Image from "next/image";
+import { Workspace, Privacy } from "./Workspace";
+import { useMotion } from "./useMotion";
 import { MicButton, MicContext, useMicrophone } from "./Microphone";
 import {
   destinations,
@@ -17,21 +20,17 @@ import { DocumentInput } from "./DocumentInput";
 import { useState, useEffect, useRef, useEffectEvent } from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
   Camera,
   ChevronRight,
   Copy,
   ImagePlus,
   Languages,
-  Mic,
-  ScanEye,
-  ScanText,
+  MessagesSquare,
   Settings,
   ShieldCheck,
   Square,
   Volume2,
   VolumeX,
-  AudioLines,
   Images,
   BookOpen,
   RotateCw,
@@ -47,7 +46,7 @@ import PreferencesPanel, { defaults, type Options } from "./Preferences";
 import { Nav, Hub, pages, type Page } from "./Hub";
 import { Memory, type Note } from "./Memory";
 import { account } from "./Account";
-import { Video } from "lucide-react";
+
 import Sos from "./Sos";
 import Voice from "./Voice";
 type Mode = "scene" | "text";
@@ -89,7 +88,7 @@ export default function Assistant({
 }) {
   const [detailed, detail] = useState(false);
   const [pending, setPending] = useState(false);
-  const [user, update] = useState<Profile | null>(null),
+  const [user, setUser] = useState<Profile | null>(null),
     [rate, speed] = useState(1),
     [device, local] = useState(true),
     [gemini, setGemini] = useState(false),
@@ -98,7 +97,7 @@ export default function Assistant({
     [auto, audio] = useState(true),
     [ready, init] = useState(false),
     [screen, show] = useState<Screen>("home"),
-    [file, select] = useState<Blob | null>(null),
+    [file, setFile] = useState<Blob | null>(null),
     [url, preview] = useState(""),
     [busy, loading] = useState(false),
     [result, save] = useState<Result | null>(null),
@@ -148,11 +147,17 @@ export default function Assistant({
       notify(t("Storage unavailable", "संग्रह उपलब्ध नहीं"));
     }
   }
-  useEffect(() => {
+  function update(next: Profile | null) {
+    setUser(next);
+    if ((next?.id || "guest") !== owner) loadOwner(next);
+  }
+  function loadOwner(next: Profile | null) {
+    const owner = next?.id || "guest";
+    const storageKey = "sj-memory-" + owner;
     try {
       const v = {
         ...defaults,
-        ...user?.prefs?.options,
+        ...next?.prefs?.options,
         ...JSON.parse(localStorage.getItem("sj-options-" + owner) || "{}"),
       };
       options(v);
@@ -167,7 +172,7 @@ export default function Assistant({
       options(defaults);
       setNotes([]);
     }
-  }, [owner]);
+  }
   useEffect(() => {
     const root = document.documentElement;
     root.style.fontSize = (
@@ -194,7 +199,7 @@ export default function Assistant({
     account: t("Account", "खाता"),
     home: user
       ? t("Hello, ", "नमस्ते, ") + (user.name || user.username)
-      : t("How can I help?", "मैं कैसे मदद करूँ?"),
+      : t("What would you like to do?", "आप क्या करना चाहेंगे?"),
     scene: t("Describe surroundings", "आसपास का वर्णन"),
     text: t("Read text", "पाठ पढ़ें"),
     settings: t("Settings", "सेटिंग्स"),
@@ -258,13 +263,14 @@ export default function Assistant({
       </p>
       <p>
         {t(
-          "Demo SOS lets you practice asking for help. Location is optional and stays on this screen. No message is sent.",
-          "डेमो SOS में सहायता माँगने का अभ्यास करें। स्थान वैकल्पिक है और यहीं रहता है। कोई संदेश नहीं भेजा जाता।",
+          "SOS demo lets you practice asking for help. Location is optional and stays on this screen. No message is sent.",
+          "एसओएस डेमो में सहायता माँगने का अभ्यास करें। स्थान वैकल्पिक है और यहीं रहता है। कोई संदेश नहीं भेजा जाता।",
         )}
       </p>
     </>
   );
-  useEffect(() => {
+  const hydrate = useEffectEvent(() => {
+    loadOwner(null);
     try {
       language(localStorage.lang === "hi");
       audio(localStorage.auto !== "off");
@@ -292,7 +298,22 @@ export default function Assistant({
 
     init(true);
     window.speechSynthesis?.getVoices();
-    return () => window.speechSynthesis?.cancel();
+  });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => hydrate());
+    const footer = document.querySelector("footer");
+    const observer = new ResizeObserver(([entry]) => {
+      document.documentElement.style.setProperty(
+        "--bottom",
+        entry.target.getBoundingClientRect().height + 34 + "px",
+      );
+    });
+    if (footer) observer.observe(footer);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.speechSynthesis?.cancel();
+    };
   }, []);
   useEffect(() => {
     document.documentElement.lang = h ? "hi" : "en";
@@ -303,15 +324,26 @@ export default function Assistant({
       window.scrollTo(0, 0);
     }
   }, [screen, ready, result]);
-  useEffect(() => {
-    if (!file) {
-      preview("");
-      return;
-    }
-    const src = URL.createObjectURL(file);
-    preview(src);
-    return () => URL.revokeObjectURL(src);
-  }, [file]);
+  function select(blob: Blob | null) {
+    setFile(blob);
+    preview(blob ? URL.createObjectURL(blob) : "");
+  }
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  const mic = useMicrophone(
+    h,
+    () => {
+      cancelIntent();
+      stop();
+      setFeedback("");
+    },
+    report,
+    handleSpeech,
+  );
   function stop() {
     pause(false);
     speech.current++;
@@ -381,21 +413,6 @@ export default function Assistant({
       notify(t("Analysis canceled.", "जाँच रद्द हुई।"));
     }
   }
-  const restore = useEffectEvent(() => {
-    const target = location.hash.slice(1) as Page;
-    go(
-      Object.hasOwn(pages, target) && target !== "logout" && target !== "sos"
-        ? target
-        : "home",
-      false,
-    );
-  });
-  useEffect(() => {
-    if (location.hash && !location.search.includes("auth=")) restore();
-    const route = () => restore();
-    window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
-  }, []);
   function go(s: Screen, push = true, back = false, voiceNavigation = false) {
     if (s === "sos") return sosButton.current?.click();
     interrupt();
@@ -641,16 +658,6 @@ export default function Assistant({
     intent.current?.abort();
     intent.current = null;
   }
-  const mic = useMicrophone(
-    h,
-    () => {
-      cancelIntent();
-      stop();
-      setFeedback("");
-    },
-    report,
-    handleSpeech,
-  );
   useEffect(() => {
     function hide() {
       if (document.hidden) cancelIntent();
@@ -806,22 +813,27 @@ export default function Assistant({
       {auto ? t("Speech on", "आवाज़ चालू") : t("Speech off", "आवाज़ बंद")}
     </button>
   );
-  const ask = (
-    <button className="ask" onClick={() => go("voice")}>
-      <span className="round">
-        <Mic />
-      </span>
-      <span>
-        {t("Ask Sanjaya", "संजय से पूछें")}
-        <small>
-          {t("Use your voice or type a question", "बोलकर या लिखकर सवाल पूछें")}
-        </small>
-      </span>
-      <AudioLines />
-      <ChevronRight />
-    </button>
-  );
+  const restore = useEffectEvent(() => {
+    const target = location.hash.slice(1) as Page;
+    go(
+      Object.hasOwn(pages, target) && target !== "logout" && target !== "sos"
+        ? target
+        : "home",
+      false,
+    );
+  });
+  useEffect(() => {
+    if (location.hash && !location.search.includes("auth=")) restore();
+    const route = () => restore();
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
   const home = screen === "home";
+  useMotion(
+    main,
+    screen + (result ? "-result" : file ? "-preview" : "") + ready,
+    o.motion || !ready,
+  );
   const nav = { screen, h, go, user: user?.username, interrupt };
   const settings = {
     o,
@@ -839,21 +851,36 @@ export default function Assistant({
   const play = (s: string) => say(s, /[\u0900-\u097f]/.test(s), true);
   return (
     <MicContext.Provider value={mic}>
-      {!ready && (
-        <div className="splash" aria-hidden="true">
-          <img src="/mark.svg" alt="" />
-          <strong>SANJAYA</strong>See More. Understand Better. Live
-          Independently.
-        </div>
-      )}
+      <a
+        href="#workspace"
+        className="skip"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        {t("Skip to content", "मुख्य भाग पर जाएँ")}
+      </a>
       <header>
         <div className="wrap bar">
           <Nav {...nav} drawer />
-          <button className="brand" onClick={() => go("home")}>
-            <img src="/mark.svg" alt="" />
-            SANJAYA
-          </button>
           <button
+            className="brand"
+            aria-label={t("Sanjaya home", "संजय होम")}
+            onClick={() => go("home")}
+          >
+            <Image
+              src="/sanjaya.svg"
+              width={42}
+              height={42}
+              alt=""
+              unoptimized
+            />
+            Sanjaya
+          </button>
+          <Nav {...nav} />
+          <button
+            className="language"
             lang={h ? "en" : "hi"}
             onClick={() => {
               interrupt();
@@ -873,14 +900,23 @@ export default function Assistant({
             <UserRound />
             <span>{user ? "@" + user.username : t("Account", "खाता")}</span>
           </button>
-          <button onClick={() => go("settings")}>
+          <button
+            aria-label={title.settings}
+            className="preferences"
+            onClick={() => go("settings")}
+          >
             <Settings />
-            {title.settings}
           </button>
         </div>
       </header>
-      <Nav {...nav} />
-      <main className="wrap" tabIndex={-1} ref={main} aria-labelledby="title">
+      <main
+        id="workspace"
+        data-view={screen}
+        className="wrap"
+        tabIndex={-1}
+        ref={main}
+        aria-labelledby="title"
+      >
         {!home && screen !== "guide" && (
           <button className="back" onClick={() => go("home")}>
             <ArrowLeft />
@@ -888,7 +924,7 @@ export default function Assistant({
           </button>
         )}
         <div className={home || screen === "guide" ? "hero" : "heading"}>
-          {(home || screen === "guide") && (
+          {screen === "guide" && (
             <span className="eyebrow">
               {t("Your visual assistant", "आपका दृश्य सहायक")}
             </span>
@@ -906,39 +942,15 @@ export default function Assistant({
             </button>
           )}
         </div>
-        {home && first && (
-          <div className="intro">
-            <span>
-              {t(
-                "Photos stay on your device by default. Talk may send audio to your browser’s speech service.",
-                "फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है।",
-              )}
-            </span>
-            <button onClick={() => go("setup")}>
-              {t("Personalize", "अपनी पसंद")}
-            </button>
-            <button onClick={() => welcome(false)}>
-              {t("Get started", "शुरू करें")}
-            </button>
-          </div>
-        )}
         {home ? (
           <>
-            <button className="liveLink" onClick={() => go("live")}>
-              <Video />
-              <span>
-                {title.live}
-                <small>
-                  {t(
-                    "Hear people and objects in view",
-                    "लोगों और वस्तुओं का वर्णन सुनें",
-                  )}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
-            {o.interaction === "voice" && ask}
-            <div className="row">
+            <Workspace
+              h={h}
+              go={go}
+              voice={o.interaction === "voice"}
+              result={!!result}
+            />
+            <div className="row shortcuts">
               {o.shortcuts.map((k) => (
                 <button key={k} onClick={() => go(k)}>
                   {title[k]}
@@ -950,51 +962,11 @@ export default function Assistant({
                 </button>
               )}
             </div>
-            <div className="section">
-              <h2>{t("Explore", "चुनें")}</h2>
-              <span>
-                <ShieldCheck />
-                {t("Private by default", "निजी मोड")}
-              </span>
-            </div>
-            <div className="choices">
-              {(["scene", "text"] as const).map((m, i) => (
-                <button key={m} className={"choice " + m} onClick={() => go(m)}>
-                  <span className="badge">
-                    {i ? <ScanText /> : <ScanEye />}
-                  </span>
-                  <ArrowUpRight />
-                  <strong>{title[m]}</strong>
-                  <small>
-                    {i
-                      ? t("Hear signs and labels.", "संकेत, लेबल और छपे शब्द सुनें।")
-                      : t(
-                          "Find objects and positions.",
-                          "वस्तुएँ और उनकी जगह जानें।",
-                        )}
-                  </small>
-                </button>
-              ))}
-            </div>
-            <div className="secondary">
-              {o.interaction !== "voice" && ask}
-              <button className="ask pocket" onClick={() => go("tools")}>
-                <span className="round">
-                  <ScanBarcode />
-                </span>
-                <span>
-                  {title.tools}
-                  <small>
-                    {t(
-                      "Read text, scan codes and zoom",
-                      "पाठ और कोड पढ़ें, बड़ा करें",
-                    )}
-                  </small>
-                </span>
-                <ChevronRight />
+            <div className="row shortcuts">
+              <button className="pocket" onClick={() => go("tools")}>
+                <ScanBarcode />
+                {title.tools}
               </button>
-            </div>
-            <div className="row">
               {result && (
                 <button
                   onClick={() => {
@@ -1011,7 +983,24 @@ export default function Assistant({
                 <BookOpen />
                 {t("How it works", "कैसे काम करता है")}
               </button>
+              <Privacy h={h} />
             </div>
+            {first && (
+              <div className="intro">
+                <span>
+                  {t(
+                    "Photos stay on your device by default. Talk may send audio to your browser’s speech service.",
+                    "फ़ोटो डिफ़ॉल्ट रूप से यहीं रहती हैं। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है।",
+                  )}
+                </span>
+                <button onClick={() => go("setup")}>
+                  {t("Personalize", "अपनी पसंद")}
+                </button>
+                <button onClick={() => welcome(false)}>
+                  {t("Get started", "शुरू करें")}
+                </button>
+              </div>
+            )}
           </>
         ) : screen === "live" ? (
           <>
@@ -1028,7 +1017,12 @@ export default function Assistant({
             />
           </>
         ) : screen === "activity" ? (
-          <Memory key={owner} {...{ notes, h, play }} set={remember} />
+          <Memory
+            scan={() => go("text")}
+            key={owner}
+            {...{ notes, h, play }}
+            set={remember}
+          />
         ) : screen === "setup" ? (
           <PreferencesPanel {...settings} setup />
         ) : screen === "tools" ? (
@@ -1124,6 +1118,20 @@ export default function Assistant({
           </section>
         ) : screen === "voice" ? (
           <section className="panel">
+            {!result && (
+              <div className="photoStart">
+                <p>
+                  {t(
+                    "Start with a photo to ask about objects and their positions.",
+                    "वस्तुओं और उनकी जगह के बारे में पूछने के लिए फ़ोटो चुनें।",
+                  )}
+                </p>
+                <button className="primary" onClick={() => go("scene")}>
+                  <Camera />
+                  {t("Choose or take a photo", "फ़ोटो चुनें या खींचें")}
+                </button>
+              </div>
+            )}
             <Voice
               compare={compare}
               key={version}
@@ -1197,7 +1205,13 @@ export default function Assistant({
                 </p>
               )}
               {result.mode === "text" ? (
-                <Reader owner={owner} text={result.text} h={h} play={play} />
+                <Reader
+                  key={owner + ":" + result.text}
+                  owner={owner}
+                  text={result.text}
+                  h={h}
+                  play={play}
+                />
               ) : (
                 <Guide items={result.items} h={h} />
               )}
@@ -1319,7 +1333,10 @@ export default function Assistant({
                 </button>
               </div>
             </section>
-            {ask}
+            <button className="ask primary" onClick={() => go("voice")}>
+              <MessagesSquare />
+              {t("Ask about a photo", "फ़ोटो के बारे में पूछें")}
+            </button>
             <button
               onClick={() => {
                 save(null);
@@ -1334,8 +1351,8 @@ export default function Assistant({
           <section className="panel">
             <p hidden={!o.instructions}>
               {t(
-                "Use your camera or gallery. Keep the subject centered and avoid glare.",
-                "कैमरे से एक फ़ोटो लें, गैलरी से चुनें या नमूना आज़माएँ।",
+                "Allow camera access when prompted or choose a photo. Center the subject and avoid glare.",
+                "पूछे जाने पर कैमरे की अनुमति दें या फ़ोटो चुनें। विषय को बीच में रखें और चमक से बचें।",
               )}
             </p>
             <div className="row">

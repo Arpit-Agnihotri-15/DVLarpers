@@ -112,7 +112,7 @@ test("network error, retry and SOS interrupts pending analysis", async ({
     { times: 1 },
   );
   await button(p, "Analyze photo").click();
-  await button(p, "Demo SOS").click();
+  await button(p, "SOS demo").click();
   await button(p, "Cancel").click();
   await expect(p.getByText("Analysis canceled.")).toBeVisible();
   await button(p, "Analyze photo").click();
@@ -140,7 +140,7 @@ test("keyboard, focus, consent, timeout, retry, denial, cancellation and coordin
     });
   });
   await open(p);
-  const sos = button(p, "Demo SOS"),
+  const sos = button(p, "SOS demo"),
     confirm = button(p, "Confirm with location");
   await sos.focus();
   await p.keyboard.press("Enter");
@@ -189,7 +189,7 @@ test("axe, mobile, keyboard and 200 percent reflow", async ({ page: p }) => {
   await p.keyboard.press("Enter");
   await expect(p.getByLabel("Camera")).toBeAttached();
   for (const screen of ["capture", "sos"]) {
-    if (screen === "sos") await button(p, "Demo SOS").click();
+    if (screen === "sos") await button(p, "SOS demo").click();
     const audit = await new AxeBuilder({ page: p }).analyze();
     expect(
       audit.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),

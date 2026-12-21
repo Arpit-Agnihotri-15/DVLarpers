@@ -137,6 +137,8 @@ const aliases = {
     "sos",
     "s o s",
     "demo sos",
+    "sos demo",
+    "एसओएस डेमो",
     "emergency sos",
     "emergency assistance",
     "एस ओ एस",

@@ -267,7 +267,7 @@ export default function Voice({
           </div>
         </section>
       )}
-      <h3>{t("Try asking", "उदाहरण")}</h3>
+      <h2>{t("Try asking", "उदाहरण")}</h2>
       <div className="row">
         {[
           ...examples,

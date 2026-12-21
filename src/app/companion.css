@@ -150,17 +150,17 @@ html {
     fieldset,
     .status
   ) {
-  background-color: #153830;
-  color: #f4fff8;
+  background-color: var(--surface);
+  color: var(--ink);
 }
 [data-theme="dark"]
   :is(small, p, h1, h2, h3, strong, a, .eyebrow, .privacy, .brand) {
-  color: #d8fff5;
+  color: var(--ink);
 }
 [data-theme="dark"]
   :is(button[aria-current], button[aria-pressed="true"], .primary) {
-  background: #ffdb80;
-  color: #10372f;
+  background: var(--forest);
+  color: white;
 }
 [data-theme="dark"] button.danger {
   background: #b92238;
@@ -192,17 +192,17 @@ html {
       fieldset,
       .status
     ) {
-    background-color: #153830;
-    color: #f4fff8;
+    background-color: var(--surface);
+    color: var(--ink);
   }
   [data-theme="system"]
     :is(small, p, h1, h2, h3, strong, a, .eyebrow, .privacy, .brand) {
-    color: #d8fff5;
+    color: var(--ink);
   }
   [data-theme="system"]
     :is(button[aria-current], button[aria-pressed="true"], .primary) {
-    background: #ffdb80;
-    color: #10372f;
+    background: var(--forest);
+    color: white;
   }
   [data-theme="system"] button.danger {
     background: #b92238;

@@ -147,7 +147,7 @@ export default function Sos({
         }}
       >
         <Siren />
-        {t("Demo SOS", "डेमो SOS")}
+        {t("SOS demo", "एसओएस डेमो")}
       </button>
       <dialog
         ref={dialog}
@@ -161,8 +161,8 @@ export default function Sos({
       >
         <h2 id="sos-heading">
           {done
-            ? t("Alert preview", "अलर्ट पूर्वावलोकन")
-            : t("Demo SOS", "डेमो SOS")}
+            ? t("SOS demo · Alert preview", "एसओएस डेमो · अलर्ट पूर्वावलोकन")
+            : t("SOS demo", "एसओएस डेमो")}
         </h2>
         <strong>
           {contact} – {t("Demo Contact", "डेमो संपर्क")}

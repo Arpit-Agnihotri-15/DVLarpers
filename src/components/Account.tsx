@@ -1,5 +1,5 @@
 import { download } from "../services/download";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   LockKeyhole,
   UserRound,
@@ -22,7 +22,7 @@ export type Profile = {
   google?: boolean;
   prefs?: Preferences;
 };
-export async function account(action: string, values: {} = {}) {
+export async function account(action: string, values: object = {}) {
   const r = await fetch("/api/account", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -50,7 +50,7 @@ export default function Account({
   const [create, change] = useState(true),
     [status, set] = useState(""),
     [busy, wait] = useState(false);
-  useEffect(() => set(""), [create]);
+
   async function submit(action: string, form?: FormData) {
     if (busy) return;
     wait(true);
@@ -269,7 +269,10 @@ export default function Account({
                 key={String(v)}
                 disabled={busy}
                 aria-pressed={create === v}
-                onClick={() => change(v)}
+                onClick={() => {
+                  change(v);
+                  set("");
+                }}
               >
                 {v ? t("Create account", "खाता बनाएँ") : t("Sign in", "साइन इन")}
               </button>

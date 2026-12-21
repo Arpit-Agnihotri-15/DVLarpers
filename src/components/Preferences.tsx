@@ -120,7 +120,7 @@ export default function Preferences({
       );
   }, [step, narrate, h]);
   const sections = [
-    <div className="row">
+    <div key="language" className="row">
       <button aria-pressed={!h} onClick={() => change(false, auto, rate)}>
         English
       </button>
@@ -128,7 +128,7 @@ export default function Preferences({
         हिन्दी
       </button>
     </div>,
-    <div className="row">
+    <div key="shortcuts" className="row">
       {(
         ["scene", "text", "objects", "voice", "sos", "live", "tools"] as Page[]
       ).map((k) => (
@@ -229,7 +229,7 @@ export default function Preferences({
         </p>
       )}
     </>,
-    <label>
+    <label key="alias">
       {t("Fictional alias for this session only", "इस सत्र का काल्पनिक नाम")}
       <input
         value={contact}
@@ -237,7 +237,7 @@ export default function Preferences({
         maxLength={32}
       />
     </label>,
-    <p>
+    <p key="summary">
       {h ? "हिंदी" : "English"} ·{" "}
       {o.shortcuts.map((k) => pages[k][h ? 1 : 0]).join(", ")} ·{" "}
       {t("Text scale", "पाठ आकार")}{" "}

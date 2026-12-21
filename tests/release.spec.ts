@@ -82,7 +82,7 @@ test("Guided camera gives feedback and stops before review", async ({
   await p.locator(".scene").click();
   await click(p, "Guided camera");
   await expect(p.locator(".coach")).toContainText("Too dark");
-  await click(p, "Demo SOS");
+  await click(p, "SOS demo");
   expect(
     await p.evaluate(() => Reflect.get(window, "coachTrack").readyState),
   ).toBe("ended");

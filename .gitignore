@@ -29,3 +29,6 @@ android/.gradle/
 android/src/main/assets/
 android/src/main/res/
 *.aab
+.lighthouseci/
+supabase/.temp/
+supabase/.branches/

@@ -1,3 +1,4 @@
+import { Bookmark, ScanText } from "lucide-react";
 import { PrivateNote } from "./PrivateNote";
 import { useRef, useEffect } from "react";
 import { useState } from "react";
@@ -10,11 +11,13 @@ export type Note = {
   sealed?: boolean;
 };
 export function Memory({
+  scan,
   notes,
   set,
   h,
   play,
 }: {
+  scan: () => void;
   notes: Note[];
   set: (v: Note[]) => void;
   h: boolean;
@@ -39,7 +42,20 @@ export function Memory({
         )}
       </p>
       {!notes.length ? (
-        <p>{t("Use Save text after a scan.", "जाँच के बाद पाठ सहेजें।")}</p>
+        <div className="emptyNotes">
+          <Bookmark />
+          <h2>{t("No saved text yet", "अभी कोई पाठ नहीं सहेजा गया")}</h2>
+          <p>
+            {t(
+              "Choose Save text after reading a label or document.",
+              "लेबल या दस्तावेज़ पढ़ने के बाद पाठ सहेजें चुनें।",
+            )}
+          </p>
+          <button className="primary" onClick={scan}>
+            <ScanText />
+            {t("Read text", "पाठ पढ़ें")}
+          </button>
+        </div>
       ) : (
         <button
           onClick={() => {

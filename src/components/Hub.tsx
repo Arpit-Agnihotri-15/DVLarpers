@@ -154,8 +154,8 @@ export function Hub({ screen, h, go, user }: Props) {
                   "वस्तुएँ पहचानें या लेबल पढ़ें। दवा की पुष्टि विशेषज्ञ से करें।",
                 ),
                 t(
-                  "Read a page, hear an excerpt or ask for lines with numbers. Chart interpretation is planned.",
-                  "पृष्ठ, सार या अंक वाली पंक्तियाँ सुनें। चार्ट व्याख्या आगामी है।",
+                  "Read a page, hear an excerpt or ask for lines with numbers.",
+                  "पृष्ठ, सार या अंक वाली पंक्तियाँ सुनें।",
                 ),
                 t(
                   "Adjust text, contrast and speech.",

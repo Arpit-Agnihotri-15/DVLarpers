@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Mic, Square } from "lucide-react";
 
 type Recognition = {
@@ -123,30 +130,34 @@ export function MicButton({
   question?: boolean;
 }) {
   const { h, listening, listen, command } = useMic();
+  const description = useId();
   return (
-    <button
-      type="button"
-      className="primary talk"
-      aria-pressed={listening}
-      aria-description={
-        h
+    <>
+      <span hidden id={description}>
+        {h
           ? "ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। एक आदेश बोलें।"
-          : "Your browser may process audio online. Say one command."
-      }
-      onClick={() => listen(onSpeech ?? command)}
-    >
-      {listening ? <Square /> : <Mic />}
-      {listening
-        ? h
-          ? "सुनना रोकें"
-          : "Stop listening"
-        : question
+          : "Your browser may process audio online. Say one command."}
+      </span>
+      <button
+        type="button"
+        className="primary talk"
+        aria-pressed={listening}
+        aria-describedby={description}
+        onClick={() => listen(onSpeech ?? command)}
+      >
+        {listening ? <Square /> : <Mic />}
+        {listening
           ? h
-            ? "माइक इस्तेमाल करें"
-            : "Use microphone"
-          : h
-            ? "बोलें"
-            : "Talk"}
-    </button>
+            ? "सुनना रोकें"
+            : "Stop listening"
+          : question
+            ? h
+              ? "माइक इस्तेमाल करें"
+              : "Use microphone"
+            : h
+              ? "बोलें"
+              : "Talk"}
+      </button>
+    </>
   );
 }

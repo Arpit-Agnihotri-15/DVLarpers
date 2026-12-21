@@ -80,7 +80,7 @@ test("Live camera uses real local inference, speaks once, stops on SOS and handl
       )
       .toBeTruthy();
   }
-  await click("Demo SOS");
+  await click("SOS demo");
   expect(await p.evaluate(() => Reflect.get(window, "track").readyState)).toBe(
     "ended",
   );

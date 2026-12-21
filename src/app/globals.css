@@ -644,7 +644,7 @@ button.glass[aria-pressed="true"]:hover {
 .section span {
   font-weight: 550;
   font-size: 0.94rem;
-  color: #226248;
+  color: var(--ink, #226248);
 }
 .intro {
   background: #fffbe9;

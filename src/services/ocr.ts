@@ -128,8 +128,8 @@ export function skew(gray: Uint8Array, w: number, h: number, invert: boolean) {
     }
     return s;
   };
-  let base = score(0),
-    best = base,
+  const base = score(0);
+  let best = base,
     angle = 0;
   for (let a = -8; a <= 8; a += 0.5) {
     const value = score(a);

@@ -24,10 +24,6 @@ export function Reader({
   const [notice, report] = useState("");
   useEffect(() => {
     let live = true;
-    storeKey("");
-    bookmark(null);
-    set(0);
-    report("");
     if (crypto.subtle)
       void crypto.subtle
         .digest("SHA-256", new TextEncoder().encode(owner + "|" + text))
