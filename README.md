@@ -161,7 +161,21 @@ Hold the camera steady for about two seconds after permission is granted. Say **
 
 **Yes** previews Demo SOS without location. Only a separate **With location** confirmation in the dialog requests it. Nothing is dispatched.
 
-Browser speech recognition can require internet access. Common commands are matched locally once the browser returns a transcript. If microphone input is unavailable, type a command in **Ask Sanjaya**. Use **Settings → Screen reader mode** for polite announcements without automatic app speech.
+### Free-form commands without an API key
+
+The app first checks exact commands and then runs a small, bundled multilingual intent model. Its labeled text examples and nearest-neighbor inference code are in [intent-model.ts](src/services/intent-model.ts). It compares token and character-trigram similarity, rejects low-confidence or ambiguous matches, and works without a connection once the app is loaded. It is a task-specific classifier, not a general chatbot. It cannot confirm SOS or grant permissions.
+
+Try these variations in Talk:
+
+| English | Hindi / Hinglish |
+| --- | --- |
+| Could you tell me what is in front of me right now? | Mere saamne kya dikh raha hai? |
+| Read the writing on this packet for me | इस पैकेट पर क्या लिखा है? |
+| Turn off the live camera | Camera band kar do |
+| Can you open the settings page? | मुझे सेटिंग्स में ले जाओ |
+| Talk more slowly | थोड़ा धीरे बोलिए |
+
+The default microphone uses your browser's speech service, which may need a network connection. For private offline speech, open **Settings → Local voice commands**. Select **Check offline speech support**, download the current language pack if offered, then enable **Local-only microphone**. A compatible browser and an installed language pack for en-IN / hi-IN are required. Local-only mode refuses remote recognition and remote synthesized voices. If not supported, type a command in **Ask Sanjaya**. Use **Settings → Offline backup** to save the app for offline reopening and **Screen reader mode** for polite announcements without automatic app speech. No API key or paid service is required for any of these command-matching features.
 
 ## Privacy and safety
 
@@ -169,8 +183,8 @@ Browser speech recognition can require internet access. Common commands are matc
 | --- | --- |
 | Live detection, Pocket tools or **On device** scans | The browser downloads model files. Image processing stays on the device. |
 | **Sanjaya server** scan | Choosing this mode and pressing **Analyze photo** sends a processed image to the app server. The app does not save it to an account. |
-| Voice input and speech | Browser or device speech services may process audio or text online. For sensitive material, type and switch speech off. |
-| Optional AI commands | With session consent, unmatched Talk transcripts, language and current screen go to Sanjaya and Anthropic. The app does not save them. Provider data policies apply. |
+| Voice input and speech | The local intent model runs in the browser. Default browser speech services may process audio or text online. Local-only microphone mode requires device-side input and output voices. |
+| Optional AI commands (disabled by default) | If a deployment explicitly enables the paid integration, and with session consent, unmatched Talk transcripts, language and current screen go to Sanjaya and Anthropic. The app does not save them. Provider data policies apply. |
 | **Search Wikipedia** | After confirmation, the browser sends the displayed topic directly to Wikipedia. The request excludes images and previous turns. Chat clears when you leave or clear it. |
 | Saved text and accounts | Saved text stays in the tab by default. Notes are readable unless you lock them individually with a passphrase. Browser storage is optional. Supabase handles sign-in and preferences you choose to sync. |
 | Demo SOS | Coordinates stay in the preview and clear when you close it. No alert leaves the app. |
@@ -247,9 +261,9 @@ These are single observations using a simulated camera stream and a phone-sized 
 
 Import this repository into Vercel using the Next.js preset, repository root and Node runtime. Allow npm lifecycle scripts so the model assets are installed. Build with `npm run build`. After deployment, verify the [API samples](docs/API.md) and test camera permissions over HTTPS.
 
-### Optional free-form voice commands
+### Optional paid provider (disabled)
 
-Set `ANTHROPIC_API_KEY` in the server environment and redeploy. For local testing use `.env.local`. The default model is `claude-haiku-4-5`, configurable with `ANTHROPIC_MODEL`. Never use a public key variable. Turn on **Settings → Free-form AI commands** for the current session. Keep it off for sensitive speech. If the key is missing, the control stays hidden and the built-in commands still work. Configure provider spending limits and deployment rate limits before offering this paid feature publicly.
+Keep `SANJAYA_ENABLE_CLOUD_INTENT=false` (or unset) for zero-cost operation. The existing server-side Anthropic integration remains in the source for future deployments. Even if a key exists, the provider is disabled unless the server flag explicitly equals `true`. With the flag enabled, a server-only key and per-session consent would also be required. Local-only microphone mode disables this optional provider. The bundled intent model needs neither the flag nor a key.
 
 <details>
 <summary><strong>Optional Supabase account setup</strong></summary>

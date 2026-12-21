@@ -1,10 +1,6 @@
 import { z } from "zod";
-import {
-  commands,
-  destinations,
-  isCommand,
-  localCommand,
-} from "../../../services/commands";
+import { commands, destinations, isCommand } from "../../../services/commands";
+import { recognizeCommand } from "../../../services/intent-model";
 import { pages } from "../../../components/pages";
 
 const input = z.strictObject({
@@ -31,10 +27,14 @@ export async function POST(req: Request) {
   if (!size || size > 2048) return respond(undefined, 413);
   const parsed = input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return respond(undefined, 400);
-  const local = localCommand(parsed.data.transcript, pages);
+  const local = recognizeCommand(parsed.data.transcript, pages);
   if (local) return respond(local);
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || req.headers.get("x-intent-consent") !== "anthropic")
+  if (
+    process.env.SANJAYA_ENABLE_CLOUD_INTENT !== "true" ||
+    !key ||
+    req.headers.get("x-intent-consent") !== "anthropic"
+  )
     return respond();
   if (Date.now() - start >= 60000) {
     start = Date.now();

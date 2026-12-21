@@ -12,6 +12,7 @@ test.each([
   const listen = vi.fn();
   const value = {
     h,
+    localOnly: false,
     listening,
     command,
     listen,

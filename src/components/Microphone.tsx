@@ -8,16 +8,12 @@ import {
 } from "react";
 import { Mic, Square } from "lucide-react";
 
-type Recognition = {
-  lang: string;
-  start(): void;
-  abort(): void;
-  onstart(): void;
-  onerror(): void;
-  onend(): void;
-  onresult(e: { results: { transcript: string }[][] }): void;
-};
-type Engine = new () => Recognition;
+import {
+  recognitionEngine,
+  speechLanguage,
+  type Recognition,
+} from "../services/speech";
+
 type Receive = (text: string) => void;
 
 export function useMicrophone(
@@ -25,6 +21,7 @@ export function useMicrophone(
   stop: () => void,
   report: Receive,
   command: Receive,
+  localOnly: boolean,
 ) {
   const [listening, setListening] = useState(false);
   const current = useRef<Recognition | null>(null);
@@ -74,27 +71,29 @@ export function useMicrophone(
   function listen(receive: Receive) {
     stop();
     if (current.current) return cancel();
-    const w = window as Window & {
-      SpeechRecognition?: Engine;
-      webkitSpeechRecognition?: Engine;
-    };
-    const Engine = w.SpeechRecognition || w.webkitSpeechRecognition;
+    const Engine = recognitionEngine();
     function fail() {
       cancel();
       report(
-        h
-          ? "आवाज़ नहीं मिली। माइक की अनुमति जाँचें या संजय से पूछें में लिखें।"
-          : "No voice input. Check microphone access or type in Ask Sanjaya.",
+        localOnly
+          ? h
+            ? "ऑफ़लाइन आवाज़ नहीं मिली। सेटिंग्स में भाषा पैक जाँचें या आदेश लिखें।"
+            : "Offline voice input unavailable. Check the language pack in Settings or type a command."
+          : h
+            ? "आवाज़ नहीं मिली। माइक की अनुमति जाँचें या संजय से पूछें में लिखें।"
+            : "No voice input. Check microphone access or type in Ask Sanjaya.",
       );
     }
-    if (!Engine) return fail();
+    if (!Engine || (localOnly && !("processLocally" in Engine.prototype)))
+      return fail();
     try {
       audio.current ??= new AudioContext();
       void audio.current.resume().catch(() => {});
     } catch {}
     try {
       const r = (current.current = new Engine());
-      r.lang = h ? "hi-IN" : "en-IN";
+      r.lang = speechLanguage(h);
+      if (localOnly) r.processLocally = true;
       r.onstart = () => {
         if (current.current === r) beep(840);
       };
@@ -115,7 +114,15 @@ export function useMicrophone(
       fail();
     }
   }
-  return { h, listening, listen, cancel, recognition: current, command };
+  return {
+    h,
+    localOnly,
+    listening,
+    listen,
+    cancel,
+    recognition: current,
+    command,
+  };
 }
 export const MicContext = createContext<ReturnType<
   typeof useMicrophone
@@ -129,14 +136,18 @@ export function MicButton({
   onSpeech?: Receive;
   question?: boolean;
 }) {
-  const { h, listening, listen, command } = useMic();
+  const { h, localOnly, listening, listen, command } = useMic();
   const description = useId();
   return (
     <>
       <span hidden id={description}>
-        {h
-          ? "ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। एक आदेश बोलें।"
-          : "Your browser may process audio online. Say one command."}
+        {localOnly
+          ? h
+            ? "आवाज़ केवल डिवाइस पर। एक आदेश बोलें।"
+            : "On-device microphone only. Say one command."
+          : h
+            ? "ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। एक आदेश बोलें।"
+            : "Your browser may process audio online. Say one command."}
       </span>
       <button
         type="button"
