@@ -3,12 +3,12 @@ import { MicButton, MicContext, useMicrophone } from "./Microphone";
 import {
   destinations,
   normalize,
-  localCommand,
-  localControl,
   isCommand,
   type Command,
   type Destination,
 } from "../services/commands";
+import { recognizeCommand, recognizeControl } from "../services/intent-model";
+import VoiceSettings from "./VoiceSettings";
 import { Information } from "./Information";
 import { Reader, Guide } from "./Reader";
 import { Offline } from "./Offline";
@@ -340,7 +340,19 @@ export default function Assistant({
       voice =
         voices.find(
           (v) => v.localService && v.lang.startsWith(hi ? "hi" : "en"),
-        ) || voices.find((v) => v.lang.startsWith(hi ? "hi" : "en"));
+        ) ||
+        (!localOnly
+          ? voices.find((v) => v.lang.startsWith(hi ? "hi" : "en"))
+          : undefined);
+    if (localOnly && !voice) {
+      warn(
+        t(
+          "No local speech voice available. Read the text or use a screen reader.",
+          "डिवाइस पर बोलने की आवाज़ उपलब्ध नहीं है। पाठ पढ़ें या स्क्रीन रीडर चुनें।",
+        ),
+      );
+      return;
+    }
     if (hi && !voice && voices.length) {
       warn(
         t(
@@ -628,6 +640,22 @@ export default function Assistant({
         .catch(() => {});
   }, [file, device, detailed, screen]);
   const [useAI, allowAI] = useState(false);
+  const [localOnly, setLocalOnly] = useState(false);
+  useEffect(() => {
+    try {
+      setLocalOnly(localStorage.getItem("sanjaya-local-mic") === "true");
+    } catch {}
+  }, []);
+  function changeLocalOnly(next: boolean) {
+    mic.cancel();
+    cancelIntent();
+    stop();
+    setLocalOnly(next);
+    if (next) allowAI(false);
+    try {
+      localStorage.setItem("sanjaya-local-mic", String(next));
+    } catch {}
+  }
   const [launch, setLaunch] = useState(false);
   const sosButton = useRef<HTMLButtonElement>(null);
   const historyStack = useRef<Page[]>([]);
@@ -650,6 +678,7 @@ export default function Assistant({
     },
     report,
     handleSpeech,
+    localOnly,
   );
   useEffect(() => {
     function hide() {
@@ -703,8 +732,8 @@ export default function Assistant({
   const clarify = () =>
     report(
       t(
-        "Which command? Try read text, describe, start live or help.",
-        "कौन सा आदेश? पाठ पढ़ें, आसपास बताओ, लाइव शुरू करें या सहायता कहें।",
+        "I could not identify one command. Try read text, describe, start live or help.",
+        "एक आदेश समझ नहीं आया। पाठ पढ़ें, आसपास बताओ, लाइव शुरू करें या सहायता कहें।",
       ),
     );
   const actions: Record<Exclude<Command, Destination>, () => void> = {
@@ -751,7 +780,7 @@ export default function Assistant({
     else actions[command as keyof typeof actions]();
   }
   async function handleSpeech(input: string) {
-    const control = localControl(input);
+    const control = recognizeControl(input);
     const target =
       control &&
       main.current?.querySelector<HTMLElement>(
@@ -772,9 +801,15 @@ export default function Assistant({
         output(result, h),
         result.mode === "text" ? /[\u0900-\u097f]/.test(result.text) : h,
       );
-    const local = localCommand(input, pages);
+    const local = recognizeCommand(input, pages);
     if (local) return run(local);
-    if (!intentAvailable || !useAI || !navigator.onLine || input.length > 240)
+    if (
+      localOnly ||
+      !intentAvailable ||
+      !useAI ||
+      !navigator.onLine ||
+      input.length > 240
+    )
       return clarify();
     const job = (intent.current = new AbortController());
     setFeedback(t("Understanding…", "समझ रहे हैं…"));
@@ -1067,7 +1102,13 @@ export default function Assistant({
             </p>
             {screen === "settings" && (
               <>
-                {intentAvailable && (
+                <VoiceSettings
+                  key={h ? "hi" : "en"}
+                  h={h}
+                  localOnly={localOnly}
+                  setLocalOnly={changeLocalOnly}
+                />
+                {intentAvailable && !localOnly && (
                   <section className="panel">
                     <h2>{t("Voice commands", "आवाज़ से नियंत्रण")}</h2>
                     <p>

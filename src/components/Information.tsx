@@ -66,9 +66,9 @@ const content = {
     ],
     [
       "Questions and speech",
-      "Chat history stays in memory until you leave or clear it. Search Wikipedia sends the displayed topic directly to Wikipedia, which also receives connection information such as your IP address. Your browser’s voice services may process speech online. Optional AI commands send unmatched Talk transcripts, language and page name to Sanjaya and Anthropic for this session. Sanjaya does not save them. Type and turn speech off for sensitive details.",
+      "Chat history stays in memory until you leave or clear it. Search Wikipedia sends the displayed topic directly to Wikipedia, which also receives connection information such as your IP address. Your browser’s voice services may process speech online. The local command model keeps transcripts on the device. The optional paid provider is disabled by default; if enabled by a deployment and consented to in this session, unmatched Talk transcripts, language and page name go to Sanjaya and Anthropic. Sanjaya does not save them. Type and turn speech off for sensitive details.",
       "सवाल और आवाज़",
-      "बातचीत बाहर जाने या मिटाने तक रहती है। विकिपीडिया खोजने पर दिखाया विषय और कनेक्शन की जानकारी जैसे आईपी पता विकिपीडिया को मिलते हैं। ब्राउज़र बोलने की सेवा ऑनलाइन चला सकता है। वैकल्पिक AI चालू होने पर अनजान आदेश का पाठ, भाषा और पेज संजय और Anthropic को जाते हैं। संजय इन्हें सहेजता नहीं है। निजी जानकारी टाइप करें और आवाज़ बंद रखें।",
+      "बातचीत बाहर जाने या मिटाने तक रहती है। विकिपीडिया खोजने पर दिखाया विषय और कनेक्शन की जानकारी जैसे आईपी पता विकिपीडिया को मिलते हैं। ब्राउज़र बोलने की सेवा ऑनलाइन चला सकता है। स्थानीय आदेश पहचान डिवाइस पर होती है। वैकल्पिक सशुल्क AI डिफ़ॉल्ट रूप से बंद है। सर्वर और सत्र में चालू होने पर अनजान आदेश का पाठ, भाषा और पेज संजय और Anthropic को जाते हैं। संजय इन्हें सहेजता नहीं है। निजी जानकारी टाइप करें और आवाज़ बंद रखें।",
     ],
     [
       "Location and controls",

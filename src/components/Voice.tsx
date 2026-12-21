@@ -3,7 +3,8 @@ import { useRef, useState, useEffect } from "react";
 import { chat, lookup, topic, type Turn } from "../services/chat";
 import type { Result } from "../services/lens";
 import { MicButton } from "./Microphone";
-import { localCommand, type Command } from "../services/commands";
+import { type Command } from "../services/commands";
+import { recognizeCommand } from "../services/intent-model";
 import { pages } from "./pages";
 export default function Voice({
   compare,
@@ -76,14 +77,14 @@ export default function Voice({
     ask("");
     cancel();
     stop();
-    const command = localCommand(q, pages);
+    const command = recognizeCommand(q, pages);
     if (command === "repeat" && history.length)
       return say(history.at(-1)!.text, h);
     // A question about the last scan must not start a fresh camera session.
     const followUp =
       (command === "describe" && result?.mode === "scene") ||
       (command === "readText" && result?.mode === "text");
-    if (command && !followUp) return run(command);
+    if (command && command !== "clarify" && !followUp) return run(command);
     if (/^(compare|what changed|तुलना)/i.test(q)) {
       if (
         compare?.mode !== "scene" ||

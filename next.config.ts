@@ -27,7 +27,8 @@ const config: NextConfig = {
         headers: [
           {
             key: "Permissions-Policy",
-            value: "camera=(self), microphone=(self), geolocation=(self)",
+            value:
+              "camera=(self), microphone=(self), geolocation=(self), on-device-speech-recognition=(self)",
           },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "no-referrer" },

@@ -4,6 +4,7 @@ import {
   localCommand,
   isCommand,
 } from "../src/services/commands";
+import { recognizeCommand } from "../src/services/intent-model";
 import { pages } from "../src/components/pages";
 import { POST } from "../src/app/api/intent/route";
 
@@ -34,7 +35,8 @@ test("All page names navigate locally. Camera requests are distinct from navigat
 
 test("Intent route requires consent, bounds input and rejects invented tools", async () => {
   const original = global.fetch,
-    key = process.env.ANTHROPIC_API_KEY;
+    key = process.env.ANTHROPIC_API_KEY,
+    enabled = process.env.SANJAYA_ENABLE_CLOUD_INTENT;
   const send = (transcript: string, consent = true) => {
     const body = JSON.stringify({
       transcript,
@@ -72,14 +74,20 @@ test("Intent route requires consent, bounds input and rejects invented tools", a
     expect(
       await (await send("could you start watching?", false)).json(),
     ).toEqual({ tool: "clarify" });
+    delete process.env.SANJAYA_ENABLE_CLOUD_INTENT;
+    expect(await (await send("could you start watching?")).json()).toEqual({
+      tool: "clarify",
+    });
     expect(calls).toBe(0);
+    process.env.SANJAYA_ENABLE_CLOUD_INTENT = "true";
     expect(await (await send("could you start watching?")).json()).toEqual({
       tool: "startLive",
     });
     action = "confirm";
-    expect(await (await send("please confirm this")).json()).toEqual({
+    expect(await (await send("please interpret my utterance")).json()).toEqual({
       tool: "clarify",
     });
+    expect(calls).toBe(2);
     global.fetch = async () => {
       throw Error("offline");
     };
@@ -88,11 +96,13 @@ test("Intent route requires consent, bounds input and rejects invented tools", a
     global.fetch = original;
     if (key === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = key;
+    if (enabled === undefined) delete process.env.SANJAYA_ENABLE_CLOUD_INTENT;
+    else process.env.SANJAYA_ENABLE_CLOUD_INTENT = enabled;
   }
 });
 
-async function open(page: Page) {
-  await page.addInitScript(() => {
+async function open(page: Page, offlineSupport = false) {
+  await page.addInitScript((offlineSupport) => {
     speechSynthesis.getVoices = () => [];
     speechSynthesis.speak = (u) => {
       document.body.dataset.spoken =
@@ -109,12 +119,42 @@ async function open(page: Page) {
         onstart!: () => void;
         start() {
           document.body.dataset.language = this.lang;
+          document.body.dataset.localMic = String(
+            Reflect.get(this, "processLocally") === true,
+          );
           Reflect.set(window, "recognizer", this);
           this.onstart();
         }
         abort() {}
       },
     );
+    if (offlineSupport) {
+      const engine = Reflect.get(window, "SpeechRecognition");
+      const packs = new Set<string>();
+      Object.defineProperty(engine.prototype, "processLocally", {
+        writable: true,
+        value: false,
+      });
+      engine.available = async ({
+        langs,
+        processLocally,
+      }: {
+        langs: string[];
+        processLocally: boolean;
+      }) =>
+        processLocally && packs.has(langs[0]) ? "available" : "downloadable";
+      engine.install = async ({
+        langs,
+        processLocally,
+      }: {
+        langs: string[];
+        processLocally: boolean;
+      }) => {
+        if (!processLocally) return false;
+        packs.add(langs[0]);
+        return true;
+      };
+    }
     Object.defineProperty(navigator, "geolocation", {
       value: {
         getCurrentPosition() {
@@ -137,7 +177,7 @@ async function open(page: Page) {
       }, 100);
       return stream;
     };
-  });
+  }, offlineSupport);
   await page.goto("/");
   await page.getByText("Get started").click();
 }
@@ -227,11 +267,11 @@ test("Live starts and stops on command, a spoken scene request runs local infere
   await open(p);
   const state = () =>
     p.evaluate(() => Reflect.get(window, "track")?.readyState);
-  await speak(p, "start live");
+  await speak(p, "Could you turn on the live camera now?");
   await expect.poll(state).toBe("live");
-  await speak(p, "stop live");
+  await speak(p, "Turn off the live camera please");
   await expect.poll(state).toBe("ended");
-  await speak(p, "kya mere saamne kuch hai");
+  await speak(p, "Mere saamne kya dikh rha hai?");
   await expect(p.locator(".result").first()).toContainText("chair", {
     timeout: 40000,
   });
@@ -247,7 +287,7 @@ test("Spoken OCR reads a camera label without an upload and can replay it", asyn
     if (/\/api\/(intent|analyze)/.test(r.url())) requests.push(r.url());
   });
   await open(p);
-  await speak(p, "read text");
+  await speak(p, "Could you read the words on this packet for me?");
   await expect(p.locator(".result").first()).toContainText("MANGO", {
     timeout: 30000,
   });
@@ -273,4 +313,108 @@ test("Recognition failure releases the mic and typed navigation still works offl
   await p.getByLabel("Your question").fill("open settings");
   await p.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(p).toHaveURL(/#settings$/);
+});
+
+test("Local model generalizes multilingual phrases and rejects unclear requests", () => {
+  const predict = (input: string) => recognizeCommand(input, pages);
+  const cases = [
+    ["Could you tell me what is in front of me right now?", "describe"],
+    ["Please read the text on this bottle", "readText"],
+    ["Could you tell me what is written on this sign?", "readText"],
+    ["can you open the settings page please", "settings"],
+    ["turn the live camera on", "startLive"],
+    ["would you turn off the camera now", "stopLive"],
+    ["talk a bit more slowly", "slower"],
+    ["क्या मेरे सामने कुछ दिख रहा है", "describe"],
+    ["कृपया इस बोतल का लेबल पढ़ो", "readText"],
+    ["मुझे सेटिंग्स में ले जाओ", "settings"],
+    ["कैमरा चालू कर दीजिए", "startLive"],
+    ["थोड़ा धीरे बोलिए", "slower"],
+    ["mere saamne kya dikh rha hai", "describe"],
+    ["is bottle pe kya likha hai", "readText"],
+    ["camera band kar dijiye", "stopLive"],
+    ["thoda dheere bol", "slower"],
+    ["could you open the read text screen", "text"],
+  ];
+  for (const [text, expected] of cases)
+    expect(predict(text), text).toBe(expected);
+  for (const text of [
+    "don't turn on the camera",
+    "read text and start live",
+    "read text or describe",
+    "start camera. stop camera",
+    "कैमरा बंद मत करो",
+    "camera chalu mat karo",
+    "what is a camera",
+    "where is the bottle",
+    "what is the weather",
+    "what is the price on this label",
+    "yes with location",
+    "send SOS now",
+    "sign out",
+    "delete all notes",
+    "turn off the television",
+    "write me a story",
+    "how do i turn on the camera",
+    "is it safe to cross the road",
+    "read the price and delete it",
+  ])
+    expect([undefined, "clarify"], text).toContain(predict(text));
+  expect(predict("SOS")).toBe("sos");
+});
+
+test("Offline microphone pack is explicit, private and works without a server", async ({
+  page: p,
+  context,
+}) => {
+  const intents: string[] = [];
+  p.on("request", (r) => {
+    if (r.url().includes("/api/intent")) intents.push(r.url());
+  });
+  await open(p, true);
+  await speak(p, "could you open the settings page please");
+  await p
+    .getByRole("button", { name: "Check offline speech support", exact: true })
+    .click();
+  await expect(p.getByText("Language pack can be downloaded.")).toBeVisible();
+  await p
+    .getByRole("button", {
+      name: "Download offline language pack",
+      exact: true,
+    })
+    .click();
+  await expect(p.getByText("Language pack ready.")).toBeVisible();
+  await p
+    .getByRole("button", { name: "Local-only microphone", exact: true })
+    .click();
+  await context.setOffline(true);
+  await speak(p, "could you return to the home screen please");
+  await expect(p).toHaveURL(/#home$/);
+  await expect(p.locator("body")).toHaveAttribute("data-local-mic", "true");
+  await speak(p, "do not turn on the camera");
+  await expect(p).toHaveURL(/#home$/);
+  expect(await p.evaluate(() => Reflect.get(window, "track"))).toBeUndefined();
+  expect(intents).toEqual([]);
+});
+
+test("Unsupported local-only microphone never starts an online recognizer", async ({
+  page: p,
+}) => {
+  await open(p);
+  await speak(p, "open settings");
+  await p
+    .getByRole("button", { name: "Check offline speech support", exact: true })
+    .click();
+  await expect(
+    p.getByText(/This browser does not provide offline recognition/),
+  ).toBeVisible();
+  await p
+    .getByRole("button", { name: "Local-only microphone", exact: true })
+    .click();
+  await p.evaluate(() => Reflect.deleteProperty(window, "recognizer"));
+  await p.getByRole("button", { name: "Talk", exact: true }).click();
+  await expect(p.getByText(/Offline voice input unavailable/)).toBeVisible();
+  expect(
+    await p.evaluate(() => Reflect.get(window, "recognizer")),
+  ).toBeUndefined();
 });
