@@ -19,14 +19,14 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - run: bash android/build.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: Android-build
           path: |
             android/Sanjaya-unsigned.apk
             android/badging.txt
           if-no-files-found: error
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: Android-bundle
           path: android/Sanjaya-unsigned.aab
