@@ -151,6 +151,8 @@ const aliases = {
     "commands",
     "voice commands",
     "what can i say",
+    "what can i do",
+    "available commands",
     "मदद करें",
     "सहायता",
     "कमांड",
@@ -209,6 +211,19 @@ export function localCommand(
 // Only controls explicitly marked by the screen are reachable by exact speech.
 // Never match arbitrary button text, scan output, or model-provided selectors.
 const controls = {
+  saveResult: [
+    "save text",
+    "save result",
+    "save this",
+    "पाठ सहेजें",
+    "परिणाम सहेजें",
+  ],
+  firstSentences: [
+    "hear first two sentences",
+    "read first two sentences",
+    "पहले दो वाक्य सुनें",
+  ],
+  anotherPhoto: ["another photo", "new photo", "नई फ़ोटो"],
   sample: ["try sample", "sample", "नमूना आज़माएँ", "नमूना"],
   analyze: ["analyze", "analyze photo", "analyse photo", "जाँचें", "फ़ोटो जाँचें"],
   guided: ["guided camera", "कैमरा मार्गदर्शन"],

@@ -1,7 +1,7 @@
 import { Send } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import { chat, lookup, topic, type Turn } from "../services/chat";
-import type { Result } from "../services/lens";
+import { output, type Result } from "../services/lens";
 import { MicButton } from "./Microphone";
 import { type Command } from "../services/commands";
 import { recognizeCommand } from "../services/intent-model";
@@ -78,8 +78,10 @@ export default function Voice({
     cancel();
     stop();
     const command = recognizeCommand(q, pages);
-    if (command === "repeat" && history.length)
-      return say(history.at(-1)!.text, h);
+    if (command === "repeat") {
+      if (history.length) return say(history.at(-1)!.text, h);
+      if (result) return append({ question: q, text: output(result, h) });
+    }
     // A question about the last scan must not start a fresh camera session.
     const followUp =
       (command === "describe" && result?.mode === "scene") ||
@@ -126,12 +128,12 @@ export default function Voice({
     if (turn) append(turn);
     else {
       suggest(q);
-      set(
-        t(
-          "I don’t have a local answer. You can look up the topic below.",
-          "स्थानीय उत्तर नहीं मिला। विषय नीचे खोज सकते हैं।",
-        ),
+      const message = t(
+        "I don’t have a local answer. You can look up the topic below.",
+        "स्थानीय उत्तर नहीं मिला। विषय नीचे खोज सकते हैं।",
       );
+      set(message);
+      say(message);
     }
   }
   const examples =

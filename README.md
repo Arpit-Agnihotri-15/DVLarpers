@@ -145,7 +145,9 @@ See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow 
 
 ### Talk from any web screen
 
-Tap **Talk** in the bottom bar and say one command after the high tone. A lower tone marks the end. Tap again to interrupt speech or cancel listening. The menu and SOS dialog have their own Talk button. There is no background microphone. For a question about an existing scan, use **Ask Sanjaya → Use microphone** or type the question there.
+**Start voice control** is the first keyboard-focusable control inside the workspace on every screen. Activate it once (and grant the browser's microphone permission if prompted), then wait for the high tone and speak one command. A lower tone marks the end; after spoken feedback or analysis, the microphone reopens so you can give the next command without tapping. Say **Help** for commands or **Stop listening** to end the session. The session also stops after a recognition timeout/error, when the page is hidden, or when you change microphone privacy mode. It never starts on its own. Browser microphone support and permission are required.
+
+For one command only, use **Talk** in the bottom bar. The menu and SOS dialog have their own Talk button; during a voice-control session, commands in those dialogs stay scoped to the dialog. When you open **Ask Sanjaya**, the same session lets you ask follow-up questions about your last scan; alternatively use its microphone or type. Browser permission prompts, file picking and account forms still need the device's accessibility tools; voice control is not a substitute for a screen reader.
 
 | What you want | English | हिन्दी |
 | --- | --- | --- |
@@ -153,6 +155,7 @@ Tap **Talk** in the bottom bar and say one command after the high tone. A lower 
 | Take one photo and analyze it on this device | Read text · What’s in front of me? | पाठ पढ़ें · मेरे सामने क्या है? |
 | Control live detection | Start live · People only · Stop camera | लाइव शुरू करें · केवल लोग · कैमरा रोकें |
 | Control speech | Repeat · Slower · Faster · Stop | दोहराओ · धीरे बोलो · तेज बोलो · रुको |
+| Save or read a result | Save text · Read in sections · Read section · Next | पाठ सहेजें · भागों में पढ़ें · भाग सुनें · आगे |
 | Change language | Hindi · English | हिंदी · अंग्रेज़ी |
 | Navigate | Go back · Home · Help | वापस · होम · सहायता |
 | Practice an alert | SOS, then Yes or Cancel | एस ओ एस, फिर हाँ या रद्द करें |

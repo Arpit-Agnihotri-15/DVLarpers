@@ -10,7 +10,9 @@ test("guest tasks, back navigation and keyboard access work offline", async ({
   const main = page.getByRole("main");
   await expect(main).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.locator(".glass")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Start voice control" }),
+  ).toBeFocused();
   await expect(page.locator(".task")).toHaveCount(3);
   const audit = await new AxeBuilder({ page }).analyze();
   expect(

@@ -8,7 +8,7 @@ export type Recognition = {
   start(): void;
   abort(): void;
   onstart(): void;
-  onerror(): void;
+  onerror(event?: { error?: string }): void;
   onend(): void;
   onresult(e: { results: { transcript: string }[][] }): void;
 };

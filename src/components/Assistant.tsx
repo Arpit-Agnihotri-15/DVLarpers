@@ -2,7 +2,12 @@
 import Image from "next/image";
 import { Workspace, Privacy } from "./Workspace";
 import { useMotion } from "./useMotion";
-import { MicButton, MicContext, useMicrophone } from "./Microphone";
+import {
+  MicButton,
+  MicContext,
+  VoiceControlButton,
+  useMicrophone,
+} from "./Microphone";
 import {
   destinations,
   normalize,
@@ -258,8 +263,8 @@ export default function Assistant({
       <p>{privacy}</p>
       <p>
         {t(
-          "Tap Talk, wait for the tone and say one command. Try “start live”, “stop camera”, “describe”, “read text”, “go back”, “repeat”, “slower” or “Hindi”. Say “open read text” to choose a photo instead of capturing one. Tap Talk again to interrupt. Your browser may send audio to its speech service.",
-          "बोलें दबाएँ और संकेत के बाद एक आदेश दें। जैसे “लाइव शुरू करें”, “कैमरा रोकें”, “आसपास बताओ”, “पाठ पढ़ें”, “वापस”, “दोहराओ”, “धीरे बोलो” या “अंग्रेज़ी”। फ़ोटो चुनने के लिए “पाठ पढ़ें खोलें” कहें। बोलना रोकने के लिए फिर दबाएँ। ब्राउज़र आवाज़ अपनी सेवा को भेज सकता है।",
+          "Start voice control once, then speak after each tone; listening resumes after responses. Say “stop listening” to end the session. For one command only, tap Talk. Try “start live”, “stop camera”, “describe”, “read text”, “go back”, “repeat”, “slower” or “Hindi”. Say “open read text” to choose a photo instead of capturing one. Tap Talk again to interrupt. Your browser may send audio to its speech service.",
+          "आवाज़ से नियंत्रण एक बार शुरू करें, फिर हर संकेत के बाद बोलें। जवाब के बाद फिर सुनेंगे। बंद करने के लिए “सुनना बंद करो” कहें। एक आदेश के लिए बोलें दबाएँ। जैसे “लाइव शुरू करें”, “कैमरा रोकें”, “आसपास बताओ”, “पाठ पढ़ें”, “वापस”, “दोहराओ”, “धीरे बोलो” या “अंग्रेज़ी”। फ़ोटो चुनने के लिए “पाठ पढ़ें खोलें” कहें। बोलना रोकने के लिए फिर दबाएँ। ब्राउज़र आवाज़ अपनी सेवा को भेज सकता है।",
         )}
       </p>
       <p>
@@ -346,6 +351,7 @@ export default function Assistant({
     report,
     handleSpeech,
     localOnly,
+    () => !busy && !intent.current,
   );
   function stop() {
     pause(false);
@@ -354,7 +360,11 @@ export default function Assistant({
     warn("");
   }
   function say(text: string, hi = h, manual = false, atRate = rate) {
-    if (mic.recognition.current) return;
+    if (mic.recognition.current) {
+      if (!mic.session) return;
+      // Pause listening during app speech so it cannot hear itself.
+      mic.cancel();
+    }
     lastHi.current = hi;
     stop();
     last.current = text;
@@ -434,6 +444,7 @@ export default function Assistant({
     select(null);
     notify("");
     if (s === "logout") {
+      mic.endSession();
       account("logout")
         .then(() => {
           profile(null);
@@ -661,7 +672,7 @@ export default function Assistant({
   }, [file, device, detailed, screen]);
   const [useAI, allowAI] = useState(false);
   function changeLocalOnly(next: boolean) {
-    mic.cancel();
+    mic.endSession();
     cancelIntent();
     stop();
     setLocalOnly(next);
@@ -770,8 +781,8 @@ export default function Assistant({
       go("guide", true, false, true);
       report(
         t(
-          "Help. Say start live, read text, describe, settings, repeat, slower, stop or go back.",
-          "सहायता। लाइव शुरू करें, पाठ पढ़ें, आसपास बताओ, सेटिंग्स, दोहराओ, धीरे बोलो, रुको या वापस कहें।",
+          "Help. Say start live, stop camera, read text, describe, settings, repeat, slower, go back, or SOS demo. Say stop listening to end voice control.",
+          "सहायता। लाइव शुरू करें, कैमरा रोकें, पाठ पढ़ें, आसपास बताओ, सेटिंग्स, दोहराओ, धीरे बोलो, वापस या एसओएस डेमो कहें। आवाज़ से नियंत्रण बंद करने के लिए सुनना बंद करो कहें।",
         ),
       );
     },
@@ -948,6 +959,7 @@ export default function Assistant({
         ref={main}
         aria-labelledby="title"
       >
+        <VoiceControlButton />
         {!home && screen !== "guide" && (
           <button className="back" onClick={() => go("home")}>
             <ArrowLeft />
@@ -1254,6 +1266,7 @@ export default function Assistant({
               )}
               <div className="row">
                 <button
+                  data-voice="saveResult"
                   onClick={() => {
                     remember(
                       [
@@ -1284,6 +1297,7 @@ export default function Assistant({
                       {paused ? t("Resume", "जारी रखें") : t("Pause", "रोकें")}
                     </button>
                     <button
+                      data-voice="firstSentences"
                       onClick={() =>
                         play(
                           result.text
@@ -1364,7 +1378,7 @@ export default function Assistant({
                       : t("Use for comparison", "तुलना के लिए रखें")}
                   </button>
                 )}
-                <button onClick={() => go(screen)}>
+                <button data-voice="anotherPhoto" onClick={() => go(screen)}>
                   <RotateCw />
                   {t("Another photo", "नई फ़ोटो")}
                 </button>

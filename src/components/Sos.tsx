@@ -106,9 +106,9 @@ export default function Sos({
   const prompt = t(
     "Demo SOS for " +
       contact +
-      ". No message will be sent. Tap Talk and say yes to preview without location, with location to include it, or cancel.",
+      ". No message will be sent. After the listening tone, say yes to preview without location, with location to include it, or cancel. If voice control is off, tap Talk first.",
     contact +
-      " के लिए डेमो SOS। संदेश नहीं जाएगा। बोलें दबाकर बिना स्थान के लिए हाँ, स्थान के लिए स्थान के साथ, या रद्द करें कहें।",
+      " के लिए डेमो SOS। संदेश नहीं जाएगा। सुनने के संकेत के बाद बिना स्थान के लिए हाँ, स्थान के लिए स्थान के साथ, या रद्द करें कहें। आवाज़ से नियंत्रण बंद है तो पहले बोलें दबाएँ।",
   );
   function confirm(input: string) {
     if (!dialog.current?.open) return;

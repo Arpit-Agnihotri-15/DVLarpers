@@ -103,6 +103,9 @@ test("Intent route requires consent, bounds input and rejects invented tools", a
 
 async function open(page: Page, offlineSupport = false) {
   await page.addInitScript((offlineSupport) => {
+    Object.defineProperty(speechSynthesis, "speaking", {
+      get: () => document.body?.dataset.speechBusy === "true",
+    });
     speechSynthesis.getVoices = () => [];
     speechSynthesis.speak = (u) => {
       document.body.dataset.spoken =
@@ -118,6 +121,9 @@ async function open(page: Page, offlineSupport = false) {
         lang = "";
         onstart!: () => void;
         start() {
+          document.body.dataset.starts = String(
+            Number(document.body.dataset.starts || 0) + 1,
+          );
           document.body.dataset.language = this.lang;
           document.body.dataset.localMic = String(
             Reflect.get(this, "processLocally") === true,
@@ -417,4 +423,129 @@ test("Unsupported local-only microphone never starts an online recognizer", asyn
   expect(
     await p.evaluate(() => Reflect.get(window, "recognizer")),
   ).toBeUndefined();
+});
+
+test("Voice control reopens only after speech, navigates, changes language and stops itself", async ({
+  page: p,
+}) => {
+  await open(p);
+  const starts = () => p.locator("body").getAttribute("data-starts");
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  await expect.poll(starts).toBe("1");
+  await p.evaluate(() => {
+    document.body.dataset.speechBusy = "true";
+  });
+  await dispatch(p, "open settings");
+  await expect(p).toHaveURL(/#settings$/);
+  await p.waitForTimeout(1300);
+  expect(await starts()).toBe("1");
+  await p.evaluate(() => {
+    delete document.body.dataset.speechBusy;
+  });
+  await expect.poll(starts).toBe("2");
+  await dispatch(p, "switch to hindi");
+  await expect.poll(starts).toBe("3");
+  await expect(p.locator("body")).toHaveAttribute("data-language", "hi-IN");
+  await dispatch(p, "वापस");
+  await expect(p).toHaveURL(/#home$/);
+  await expect.poll(starts).toBe("4");
+  await dispatch(p, "सुनना बंद करो");
+  await expect(
+    p.getByRole("button", { name: "आवाज़ से नियंत्रण शुरू करें" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await p.waitForTimeout(1300);
+  expect(await starts()).toBe("4");
+});
+
+test("Voice session routes separate SOS confirmation safely and stops on timeout or hiding", async ({
+  page: p,
+}) => {
+  await open(p);
+  const starts = () => p.locator("body").getAttribute("data-starts");
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  await dispatch(p, "SOS");
+  const dialog = p.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect.poll(starts).toBe("2");
+  await dispatch(p, "open settings");
+  await expect(dialog).toBeVisible();
+  await expect(p).not.toHaveURL(/#settings$/);
+  await expect.poll(starts).toBe("3");
+  await dispatch(p, "yes");
+  await expect(dialog.getByText(/simulated without location/)).toBeVisible();
+  await expect(p.locator("body")).not.toHaveAttribute(
+    "data-location",
+    "requested",
+  );
+  await expect.poll(starts).toBe("4");
+  await dispatch(p, "close");
+  await expect(dialog).toBeHidden();
+  await expect.poll(starts).toBe("5");
+  await p.evaluate(() =>
+    Reflect.get(window, "recognizer").onerror({ error: "no-speech" }),
+  );
+  await expect(
+    p.getByRole("button", { name: "Start voice control", exact: true }),
+  ).toBeVisible();
+  await p.waitForTimeout(1300);
+  expect(await starts()).toBe("5");
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  await expect.poll(starts).toBe("6");
+  await p.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(
+    p.getByRole("button", { name: "Start voice control", exact: true }),
+  ).toBeVisible();
+  await p.waitForTimeout(1300);
+  expect(await starts()).toBe("6");
+});
+
+test("Voice control reads a label, answers a follow-up and saves the result without tapping again", async ({
+  page: p,
+}) => {
+  await open(p);
+  const starts = () => p.locator("body").getAttribute("data-starts");
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  await dispatch(p, "read text");
+  await expect(p.locator(".result").first()).toContainText("MANGO", {
+    timeout: 30000,
+  });
+  // Wait for the response and automatic mic rearm, rather than assuming the exact number of camera guidance turns.
+  await expect(
+    p.getByRole("button", { name: "Stop listening", exact: true }),
+  ).toBeVisible();
+  const n = Number(await starts());
+  await dispatch(p, "open Ask Sanjaya");
+  await expect(p).toHaveURL(/#voice$/);
+  await expect.poll(async () => Number(await starts())).toBeGreaterThan(n);
+  await dispatch(p, "read again");
+  await expect(p.locator("body")).toHaveAttribute("data-spoken", /MANGO/);
+  await expect.poll(async () => Number(await starts())).toBeGreaterThan(n + 1);
+  await dispatch(p, "go back");
+  await expect(p).toHaveURL(/#text$/);
+  // Revisiting a scan page clears its preview; read again via the camera.
+  await expect.poll(async () => Number(await starts())).toBeGreaterThan(n + 2);
+  await dispatch(p, "read text");
+  await expect(p.locator(".result").first()).toContainText("MANGO", {
+    timeout: 30000,
+  });
+  await expect(
+    p.getByRole("button", { name: "Stop listening", exact: true }),
+  ).toBeVisible();
+  await dispatch(p, "save text");
+  await expect(p).toHaveURL(/#activity$/);
+  await expect(p.locator("main")).toContainText("MANGO");
 });

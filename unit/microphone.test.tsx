@@ -13,6 +13,10 @@ test.each([
   const value = {
     h,
     localOnly: false,
+    session: false,
+    toggleSession: vi.fn(),
+    endSession: vi.fn(),
+    registerReceiver: vi.fn(),
     listening,
     command,
     listen,
