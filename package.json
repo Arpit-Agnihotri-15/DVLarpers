@@ -46,7 +46,7 @@
     "eslint-config-next": "^16.5.3",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "jsdom": "^27.4.0",
-    "msw": "^2.15.0",
+    "msw": "^3.0.11",
     "prettier": "^3.10.3",
     "supabase": "^3.7.0",
     "typescript": "^5.9.3",
