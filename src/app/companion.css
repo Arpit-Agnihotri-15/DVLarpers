@@ -674,7 +674,7 @@ main .heading h1 {
     width: 32px;
     height: 32px;
   }
-  header .bar button:not(.brand) {
+  header .bar > button:not(.brand) {
     padding-inline: 1px;
   }
   header .profile span {
@@ -693,7 +693,7 @@ main .heading h1 {
   }
 }
 @media (max-width: 360px) {
-  header .bar button:not(.brand) {
+  header .bar > button:not(.brand) {
     font-size: clamp(0.75rem, 3.7vw, 0.82rem);
   }
   footer .bar button,

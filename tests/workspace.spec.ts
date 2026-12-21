@@ -50,3 +50,46 @@ test("camera denial offers a recovery path", async ({ page }) => {
     page.getByRole("button", { name: "Start camera" }),
   ).toBeEnabled();
 });
+
+test("drawer keeps every link readable and reachable in both languages", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("main")).toBeFocused();
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const language of ["en", "hi"]) {
+      if ((await page.locator("html").getAttribute("lang")) !== language)
+        await page.locator(".language").click();
+      const menu = page.getByRole("button", {
+        name: language === "hi" ? "मेनू" : "Menu",
+        exact: true,
+      });
+      await menu.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      const buttons = dialog.locator("nav button");
+      await expect(buttons).toHaveCount(19);
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      expect(
+        await buttons.evaluateAll((items) =>
+          items.every(
+            (el, i) =>
+              getComputedStyle(el).flexDirection === "row" &&
+              el.clientWidth >= 200 &&
+              el.scrollWidth <= el.clientWidth &&
+              (!i ||
+                el.getBoundingClientRect().top >=
+                  items[i - 1].getBoundingClientRect().bottom - 1),
+          ),
+        ),
+      ).toBe(true);
+      await buttons.last().scrollIntoViewIfNeeded();
+      await expect(buttons.last()).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeFocused();
+    }
+  }
+});

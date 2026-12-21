@@ -1,4 +1,5 @@
 "use client";
+import { PageIntro, Learning } from "./Learning";
 import Image from "next/image";
 import { Workspace, Privacy } from "./Workspace";
 import { useMotion } from "./useMotion";
@@ -205,7 +206,7 @@ export default function Assistant({
     account: t("Account", "खाता"),
     home: user
       ? t("Hello, ", "नमस्ते, ") + (user.name || user.username)
-      : t("What would you like to do?", "आप क्या करना चाहेंगे?"),
+      : t("Hear what’s in view.", "जो सामने है, उसे सुनें।"),
     scene: t("Describe surroundings", "आसपास का वर्णन"),
     text: t("Read text", "पाठ पढ़ें"),
     settings: t("Settings", "सेटिंग्स"),
@@ -908,7 +909,7 @@ export default function Assistant({
           <Nav {...nav} drawer />
           <button
             className="brand"
-            aria-label={t("Sanjaya home", "संजय होम")}
+            aria-label={t("Sanjaya home", "Sanjaya होम")}
             onClick={() => go("home")}
           >
             <Image
@@ -972,7 +973,10 @@ export default function Assistant({
               {t("Your visual assistant", "आपका दृश्य सहायक")}
             </span>
           )}
-          <h1 id="title">{title[screen]}</h1>
+          <div className="pageTitle">
+            <h1 id="title">{title[screen]}</h1>
+            <PageIntro h={h} screen={screen} />
+          </div>
           {home && (
             <button
               data-voice="speech"
@@ -993,7 +997,7 @@ export default function Assistant({
               voice={o.interaction === "voice"}
               result={!!result}
             />
-            <div className="row shortcuts">
+            <div className="row shortcuts pinned">
               {o.shortcuts.map((k) => (
                 <button key={k} onClick={() => go(k)}>
                   {title[k]}
@@ -1044,6 +1048,7 @@ export default function Assistant({
                 </button>
               </div>
             )}
+            <Learning h={h} go={go} />
           </>
         ) : screen === "live" ? (
           <>
@@ -1402,8 +1407,8 @@ export default function Assistant({
           <section className="panel">
             <p hidden={!o.instructions}>
               {t(
-                "Allow camera access when prompted or choose a photo. Center the subject and avoid glare.",
-                "पूछे जाने पर कैमरे की अनुमति दें या फ़ोटो चुनें। विषय को बीच में रखें और चमक से बचें।",
+                "Allow camera access when prompted, or choose a photo. Try the sample first if you’d rather keep your camera off.",
+                "पूछे जाने पर कैमरे की अनुमति दें या फ़ोटो चुनें। कैमरा खोले बिना आज़माने के लिए नमूना चुनें।",
               )}
             </p>
             <div className="row">

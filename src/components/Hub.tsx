@@ -1,6 +1,6 @@
 import { Information } from "./Information";
-import { useRef } from "react";
-import { Menu, X } from "lucide-react";
+import { useRef, Fragment } from "react";
+import { Menu, X, Check } from "lucide-react";
 import { pages, all, type Page } from "./pages";
 export { pages, all, type Page } from "./pages";
 import { MicButton, useMic } from "./Microphone";
@@ -20,40 +20,67 @@ export function Nav({
     : screen === "settings"
       ? "account"
       : "assist";
+  const sections: [string, Page[]][] = [
+    [
+      h ? "मुख्य पन्ने" : "Main pages",
+      ["home", "discover", "assist", "activity", "account"],
+    ],
+    [
+      h ? "देखें और पढ़ें" : "Vision and reading",
+      ["scene", "live", "text", "voice", "objects", "tools"],
+    ],
+    [h ? "आपकी पसंद" : "Preferences", ["setup", "settings"]],
+    [
+      h ? "सहायता और जानकारी" : "Help and information",
+      ["guide", "sos", "about", "privacy", "terms", "contact", "logout"],
+    ],
+  ];
   const links = (
     <nav aria-label={h ? "मुख्य" : "Main"}>
-      {all
-        .slice(0, drawer ? all.length : 5)
-        .filter((k) => user || k !== "logout")
-        .map((k) => {
-          const [en, hi, Icon] = pages[k];
-          return (
-            <button
-              key={k}
-              aria-current={
-                (drawer ? screen : active) === k ? "page" : undefined
-              }
-              aria-label={
-                !drawer ? " " + (h ? hi : en) + (h ? " टैब" : " tab") : undefined
-              }
-              onClick={() => {
-                d.current?.close();
-                go(k);
-              }}
-            >
-              <Icon />
-              {h ? hi : en}
-            </button>
-          );
-        })}
+      {(drawer
+        ? sections
+        : ([["", all.slice(0, 5)]] as [string, Page[]][])
+      ).map(([label, items]) => (
+        <Fragment key={label}>
+          {drawer && <h3>{label}</h3>}
+          {items
+            .filter((k) => user || k !== "logout")
+            .map((k) => {
+              const [en, hi, Icon] = pages[k];
+              return (
+                <button
+                  key={k}
+                  aria-current={
+                    (drawer ? screen : active) === k ? "page" : undefined
+                  }
+                  aria-label={
+                    !drawer
+                      ? " " + (h ? hi : en) + (h ? " टैब" : " tab")
+                      : undefined
+                  }
+                  onClick={() => {
+                    d.current?.close();
+                    go(k);
+                  }}
+                >
+                  <Icon />
+                  <span>{h ? hi : en}</span>
+                  {drawer && screen === k && <Check className="selectedMark" />}
+                </button>
+              );
+            })}
+        </Fragment>
+      ))}
     </nav>
   );
   return drawer ? (
     <>
       <button
+        aria-haspopup="dialog"
         onClick={() => {
           interrupt();
           d.current?.showModal();
+          if (d.current) d.current.scrollTop = 0;
         }}
       >
         <Menu />
@@ -65,19 +92,24 @@ export function Nav({
         aria-label={h ? "मेनू" : "Menu"}
         ref={d}
       >
-        <button onClick={() => d.current?.close()}>
-          <X />
-          {h ? "बंद करें" : "Close"}
-        </button>
-        <p>
-          {user || (h ? "अतिथि" : "Guest")} · {h ? "हिन्दी" : "English"}
-        </p>
-        <MicButton
-          onSpeech={(q) => {
-            d.current?.close();
-            mic.command(q);
-          }}
-        />
+        <div className="menuTitle">
+          <h2>{h ? "मेनू" : "Menu"}</h2>
+          <button onClick={() => d.current?.close()}>
+            <X />
+            {h ? "बंद करें" : "Close"}
+          </button>
+        </div>
+        <div className="menuUser">
+          <p>
+            {user || (h ? "अतिथि" : "Guest")} · {h ? "हिन्दी" : "English"}
+          </p>
+          <MicButton
+            onSpeech={(q) => {
+              d.current?.close();
+              mic.command(q);
+            }}
+          />
+        </div>
         {links}
       </dialog>
     </>
@@ -85,7 +117,7 @@ export function Nav({
     links
   );
 }
-export function Hub({ screen, h, go, user }: Props) {
+export function Hub({ screen, h, go }: Props) {
   const t = (a: string, b: string) => (h ? b : a);
   const details = {
     about: t(
@@ -133,7 +165,7 @@ export function Hub({ screen, h, go, user }: Props) {
       </section>
     );
   const groups: [string, Page[]][] = [
-    [t("Everyday life", "दैनिक जीवन"), ["live", "scene", "objects", "text"]],
+    [t("Explore a room", "कमरे में क्या है"), ["live", "scene", "objects", "text"]],
     [t("Learning and reading", "पढ़ाई"), ["text", "voice"]],
     [t("Accessibility", "सुलभता"), ["tools", "settings", "setup"]],
     [
@@ -150,22 +182,21 @@ export function Hub({ screen, h, go, user }: Props) {
             {
               [
                 t(
-                  "Identify objects or read signs and packaging. Check medicine labels with a qualified person.",
-                  "वस्तुएँ पहचानें या लेबल पढ़ें। दवा की पुष्टि विशेषज्ञ से करें।",
+                  "Use Live detection for changes in view. Choose Describe surroundings to pause on one photo and ask where an object appears.",
+                  "बदलते दृश्य के लिए लाइव पहचान चुनें। किसी एक फ़ोटो में वस्तु की जगह पूछने के लिए आसपास का वर्णन चुनें।",
                 ),
                 t(
                   "Read a page, hear an excerpt or ask for lines with numbers.",
                   "पृष्ठ, सार या अंक वाली पंक्तियाँ सुनें।",
                 ),
                 t(
-                  "Adjust text, contrast and speech.",
-                  "पाठ, कंट्रास्ट और आवाज़ बदलें।",
+                  "Magnify small print in Pocket tools. In Settings, choose larger text, higher contrast or less motion.",
+                  "उपकरण में छोटे अक्षर बड़े करें। सेटिंग्स में बड़े अक्षर, अधिक कंट्रास्ट या कम गति चुनें।",
                 ),
-                user ||
-                  t(
-                    "Save useful results on this browser.",
-                    "उपयोगी नतीजे इस ब्राउज़र में रखें।",
-                  ),
+                t(
+                  "Find saved text in Activity. SOS is a practice preview and sends no alert.",
+                  "सहेजा पाठ गतिविधि में देखें। एसओएस केवल अभ्यास है, कोई संदेश नहीं जाता।",
+                ),
               ][i]
             }
           </p>

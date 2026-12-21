@@ -1,39 +1,39 @@
 /* Shared shell and task surfaces */
 :root,
 :root[data-theme] {
-  --ink: #101e39;
-  --forest: #164ed5;
-  --paper: #f4f7fc;
-  --border: #d7dfed;
+  --ink: #112e32;
+  --forest: #006958;
+  --paper: #f6f8f5;
+  --border: #d2dfdb;
   --surface: #fff;
-  --muted: #495c78;
-  --soft: #e8efff;
-  --accent: #164ed5;
+  --muted: #445e60;
+  --soft: #def2e9;
+  --accent: #006958;
   --shadow: 0 3px 8px #0b346406;
   --urgent: #ae1730;
   --urgent-bg: #fff3f5;
   --bottom: 148px;
 }
 :root[data-theme="dark"] {
-  --ink: #f1f5ff;
-  --paper: #0b1222;
-  --surface: #141f35;
-  --muted: #b7c7e1;
-  --border: #34455f;
-  --soft: #203762;
-  --accent: #a7c8ff;
+  --ink: #f2f9f7;
+  --paper: #0b191e;
+  --surface: #14292e;
+  --muted: #bdd1d1;
+  --border: #345056;
+  --soft: #20413f;
+  --accent: #92eed1;
   --urgent: #ffb2be;
   --urgent-bg: #3a1925;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    --ink: #f1f5ff;
-    --paper: #0b1222;
-    --surface: #141f35;
-    --muted: #b7c7e1;
-    --border: #34455f;
-    --soft: #203762;
-    --accent: #a7c8ff;
+    --ink: #f2f9f7;
+    --paper: #0b191e;
+    --surface: #14292e;
+    --muted: #bdd1d1;
+    --border: #345056;
+    --soft: #20413f;
+    --accent: #92eed1;
     --urgent: #ffb2be;
     --urgent-bg: #3a1925;
   }
@@ -97,7 +97,7 @@ body header .bar {
   gap: 10px;
   width: min(94%, 1320px);
 }
-body header .bar nav {
+body header .bar > nav {
   display: flex;
   align-items: center;
   margin: auto;
@@ -149,7 +149,7 @@ body
     button[aria-pressed="true"],
     button.talk
   ):hover:not(:disabled) {
-  background: #11399e;
+  background: #024f45;
   color: white;
 }
 body button.danger,
@@ -340,7 +340,7 @@ body main[data-view="home"].wrap {
   gap: 0;
   overflow: hidden;
   border-radius: 24px;
-  background: #154bd6;
+  background: #103c40;
   color: white;
   padding: 22px 0 28px;
   border: none;
@@ -349,15 +349,9 @@ body main[data-view="home"].wrap {
   min-width: 0;
 }
 #workspace .liveLink:hover {
-  background: #103fbf;
+  background: #0a3035;
 }
-#workspace .signal {
-  width: 100%;
-  height: auto;
-  max-height: 212px;
-  margin: 0 0 10px;
-  color: white;
-}
+
 #workspace .liveLink strong {
   font-size: 1.85rem;
   padding-inline: 12px;
@@ -372,7 +366,7 @@ body main[data-view="home"].wrap {
   justify-content: center;
   gap: 12px;
   margin-top: 22px;
-  color: #123eb5;
+  color: #07594d;
   background: white;
   border-radius: 15px;
   padding: 16px 22px;
@@ -561,22 +555,7 @@ html.large body button {
     gap: 14px;
     padding: 17px;
   }
-  #workspace .liveLink {
-    display: grid;
-    grid-template-columns: 100px 1fr;
-    grid-template-rows: auto auto;
-    justify-items: start;
-    text-align: left;
-    padding: 17px;
-    gap: 2px 12px;
-  }
-  #workspace .signal {
-    grid-row: 1/3;
-    width: 100px;
-    height: 90px;
-    margin: 0;
-    object-fit: cover;
-  }
+
   #workspace .liveLink strong,
   #workspace .liveLink small {
     padding: 0;
@@ -722,12 +701,6 @@ html.large body button {
     padding: 13px;
     gap: 10px;
   }
-  #workspace .liveLink {
-    grid-template-columns: 1fr;
-  }
-  #workspace .signal {
-    display: none;
-  }
 }
 @media (max-height: 520px), (max-width: 19rem) {
   body footer {
@@ -872,14 +845,7 @@ html:lang(hi) #workspace strong {
   body main.wrap {
     padding-top: 16px;
   }
-  #workspace .liveLink {
-    grid-template-columns: 74px 1fr;
-    padding: 14px;
-  }
-  #workspace .signal {
-    width: 74px;
-    height: 64px;
-  }
+
   #workspace .liveLink small {
     font-size: 0.92rem;
   }
@@ -900,9 +866,6 @@ html:lang(hi) #workspace strong {
   }
 }
 @media (max-width: 370px) {
-  #workspace .liveLink {
-    grid-template-columns: 1fr;
-  }
   body header .bar > nav button {
     font-size: 0.78rem;
   }
@@ -929,7 +892,7 @@ html.motion body button:hover svg {
   color: white;
 }
 #workspace .launch {
-  color: #123eb5;
+  color: #07594d;
 }
 #workspace .panel .answer:not(:empty) {
   background: var(--soft);
@@ -943,8 +906,8 @@ html[data-theme] .bar button.talk {
   color: white;
 }
 html[data-theme] .bar button.talk[aria-pressed="true"] {
-  background: #103684;
-  box-shadow: inset 0 0 0 3px #8ab9ff;
+  background: #104942;
+  box-shadow: inset 0 0 0 3px #9defd9;
 }
 
 /* First keyboard-accessible control on every workspace screen. */
@@ -966,5 +929,428 @@ html[data-theme] .bar button.talk[aria-pressed="true"] {
 @media (max-width: 520px) {
   #workspace .voice-control-start {
     width: 100%;
+  }
+}
+
+/* The dialog sits inside the masthead, but never uses the tab layout. */
+body:has(.drawer[open]) {
+  overflow: hidden;
+}
+body header dialog.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(25rem, 100%);
+  max-width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0 18px max(24px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 86px;
+  border: 0;
+  border-radius: 0 22px 22px 0;
+}
+.drawer .menuTitle,
+.drawer .menuUser {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.drawer .menuTitle {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.drawer .menuTitle h2 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.drawer .menuUser {
+  padding: 12px 4px;
+}
+.drawer .menuUser p {
+  font-size: 1rem;
+  margin: 0;
+  min-width: 0;
+}
+body header dialog.drawer nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+}
+body header dialog.drawer nav h3 {
+  margin: 14px 0 3px;
+  padding: 12px 10px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.91rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+body header dialog.drawer nav h3:first-child {
+  margin-top: 0;
+}
+body header dialog.drawer nav button {
+  margin: 0;
+  display: flex;
+  width: 100%;
+  height: auto;
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  padding: 12px 13px;
+  line-height: 1.4;
+  border-radius: 12px;
+  font-size: 1rem;
+  min-height: 50px;
+}
+body header dialog.drawer nav button span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+body header dialog.drawer nav button[aria-current] {
+  color: white;
+  background: var(--forest);
+}
+body
+  header
+  dialog.drawer
+  nav
+  button:not([aria-current]):is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--soft);
+}
+.drawer .selectedMark {
+  margin-left: auto;
+}
+@media (max-width: 440px) {
+  body header dialog.drawer {
+    border-radius: 0;
+    padding-inline: 14px;
+  }
+}
+#workspace .pageTitle {
+  flex: 1 1 29rem;
+  min-width: 0;
+}
+#workspace .pageTitle p,
+.learn > p,
+.learnStep p {
+  color: var(--muted);
+  margin: 9px 0 0;
+  max-width: 64ch;
+  font-size: 1.075rem;
+  line-height: 1.6;
+}
+#workspace .voice-control {
+  background: var(--soft);
+  border-radius: 17px;
+  padding: 13px 16px;
+  margin: 0 0 25px;
+  color: var(--ink);
+}
+#workspace .voice-control small {
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+#workspace .voice-control-start {
+  flex: 0 1 auto;
+}
+body main.wrap {
+  padding-top: 24px;
+}
+#workspace .task.text .taskIcon {
+  background: #fff0cf;
+  color: #834a09;
+}
+#workspace .task.ask .taskIcon {
+  background: #eee7ff;
+  color: #603c9e;
+}
+#workspace .taskIcon {
+  border-radius: 50%;
+}
+#workspace .task {
+  border-radius: 18px;
+  box-shadow: 0 3px 8px #12383006;
+}
+#workspace .task:hover {
+  box-shadow: 0 5px 18px #153e3414;
+}
+#workspace .liveLink {
+  padding: 0 0 20px;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 20px;
+}
+#workspace .exampleScene {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: 1 0 210px;
+  overflow: hidden;
+  isolation: isolate;
+  margin-bottom: 16px;
+  background: #153637;
+}
+.exampleScene img {
+  object-fit: cover;
+  object-position: center 32%;
+  transition: scale 0.55s ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not(.motion) .liveLink:hover img {
+    scale: 1.025;
+  }
+}
+.exampleScene .exampleTag,
+.exampleScene .marker {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 30px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 650;
+  background: #102e32;
+  color: white;
+}
+.exampleScene .exampleTag {
+  top: 14px;
+  left: 14px;
+}
+.exampleScene .marker {
+  background: #eafff6;
+  color: #093c36;
+  box-shadow: 0 1px 8px #071f2550;
+}
+.exampleScene .marker:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #00705b;
+  box-shadow: 0 0 0 3px #aae3ce;
+}
+.exampleScene .chair {
+  left: 15%;
+  top: 55%;
+}
+.exampleScene .cup {
+  left: 74%;
+  top: 26%;
+}
+#workspace .liveLink strong,
+#workspace .liveLink small {
+  padding-inline: 22px;
+}
+#workspace .liveLink strong {
+  font-size: 1.55rem;
+}
+#workspace .liveLink .launch {
+  margin: 16px 22px 0;
+  padding: 13px 18px;
+  justify-content: flex-start;
+  background: #aff4d8;
+  color: #083f35;
+}
+#workspace .liveLink .launch svg:last-child {
+  margin-left: auto;
+}
+#workspace .shortcuts.pinned:not(:empty) {
+  margin: 18px 0 0;
+  gap: 8px;
+}
+#workspace .shortcuts.pinned button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 9px 16px;
+  font-size: 0.96rem;
+}
+#workspace .learn {
+  padding-top: 30px;
+  border-top: 1px solid var(--border);
+  margin-top: 36px;
+}
+#workspace .learn h2 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  color: var(--ink);
+  margin: 0;
+}
+#workspace .learn > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+  margin: 26px 0;
+}
+#workspace .learnStep {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+#workspace .learnStep > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+#workspace .learnStep h3 {
+  margin: 12px 0 0;
+  font-size: 1.23rem;
+  color: var(--ink);
+}
+#workspace .learnStep p {
+  font-size: 1rem;
+  margin-bottom: 12px;
+}
+#workspace .learnStep button {
+  margin-top: auto;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding-inline: 0;
+}
+#workspace .learn details {
+  padding: 0 20px;
+}
+#workspace .learn details[open] {
+  padding-bottom: 18px;
+}
+#workspace .learn details p {
+  margin-top: 0;
+  max-width: 72ch;
+}
+@media (max-width: 840px) {
+  #workspace .learn > div {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  #workspace .liveLink {
+    display: grid;
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+    gap: 4px 0;
+    padding: 0;
+    text-align: left;
+  }
+  #workspace .exampleScene {
+    grid-row: 1/4;
+    min-height: 176px;
+    height: 100%;
+    margin: 0;
+  }
+  .exampleScene .marker {
+    display: none;
+  }
+  #workspace .liveLink strong {
+    margin-top: 16px;
+    font-size: 1.17rem;
+  }
+  #workspace .liveLink small,
+  #workspace .liveLink strong {
+    padding: 0 14px;
+  }
+  #workspace .liveLink .launch {
+    grid-column: 2;
+    margin: 8px 14px 15px;
+    padding: 10px 12px;
+    width: auto;
+    gap: 8px;
+  }
+  #workspace .launch svg:last-child {
+    display: none;
+  }
+  #workspace .pageTitle p {
+    font-size: 1rem;
+    margin-top: 6px;
+  }
+  #workspace .voice-control {
+    margin-bottom: 16px;
+    gap: 8px;
+    padding: 12px;
+  }
+  #workspace .voice-control small {
+    font-size: 0.91rem;
+  }
+  body main.wrap {
+    padding-top: 14px;
+  }
+  .exampleScene .exampleTag {
+    top: 8px;
+    left: 7px;
+    right: 7px;
+    justify-content: center;
+    text-align: center;
+    padding: 5px;
+    font-size: 0.77rem;
+  }
+}
+@media (max-width: 390px) {
+  #workspace .liveLink {
+    grid-template-columns: 1fr;
+    padding: 0 0 14px;
+  }
+  #workspace .exampleScene {
+    grid-row: auto;
+    min-height: 142px;
+  }
+  #workspace .liveLink .launch {
+    grid-column: 1;
+    margin-bottom: 0;
+  }
+  .exampleScene .exampleTag {
+    right: auto;
+    padding: 6px 10px;
+  }
+}
+@media (forced-colors: active) {
+  body header dialog.drawer nav button[aria-current] {
+    outline: 2px solid Highlight;
+  }
+}
+
+body header .bar dialog.drawer :is(.menuTitle, .menuUser) button {
+  flex-direction: row;
+  min-height: 48px;
+  min-width: 48px;
+  gap: 9px;
+  padding: 10px 14px;
+  font-size: 1rem;
+}
+body header .bar dialog.drawer nav button {
+  flex-direction: row;
+}
+#workspace .hero .pageTitle p {
+  max-width: 66ch;
+}
+@media (max-width: 520px) {
+  #workspace .voice-control small {
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  #workspace .voice-control {
+    padding: 10px;
+  }
+  #workspace .task small {
+    line-height: 1.45;
+  }
+  #workspace .shortcuts.pinned button {
+    padding: 8px 12px;
   }
 }

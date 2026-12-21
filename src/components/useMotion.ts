@@ -30,36 +30,20 @@ export function useMotion(
         enter("h1", 0);
         enter(".task,.liveLink", 0.08);
         enter(":scope > .panel:first-of-type,.result,.live,.capture", 0.05);
-        if (find(".signal").length) {
-          opening
-            .from(
-              ".iris",
-              { scaleY: 0.16, transformOrigin: "50% 50%", duration: 0.6 },
-              0.16,
-            )
-            .from(
-              ".wave",
-              { scaleY: 0.28, transformOrigin: "50% 50%", duration: 1.25 },
-              0.1,
-            )
-            .from(
-              ".orbit",
-              { rotation: -135, svgOrigin: "240 102", duration: 1.6 },
-              0.1,
-            );
-          gsap.to(".orbit", {
-            rotation: 95,
-            svgOrigin: "240 102",
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: find(".liveLink")[0],
-              start: "top 35%",
-              end: "bottom top",
-              scrub: true,
+        if (find(".marker").length) {
+          opening.from(
+            find(".marker"),
+            {
+              scale: 0.84,
+              y: 5,
+              stagger: 0.12,
+              duration: 0.55,
+              transformOrigin: "left center",
             },
-          });
+            0.28,
+          );
         }
-        find(".panel").forEach((item: HTMLElement) => {
+        find(".panel, .learnStep").forEach((item: HTMLElement) => {
           if (item.getBoundingClientRect().top > innerHeight)
             gsap.from(item, {
               y: 14,

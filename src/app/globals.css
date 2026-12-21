@@ -406,7 +406,7 @@ select {
     padding: 10px 12px;
     gap: 6px;
   }
-  header button:not(.brand) {
+  header .bar > button:not(.brand) {
     flex-direction: column;
     font-size: 0.9rem;
     gap: 2px;
@@ -585,7 +585,7 @@ header {
   font: 800 1.42rem system-ui;
   letter-spacing: 0.08em;
 }
-header button:not(.brand) {
+header .bar > button:not(.brand) {
   border-radius: 32px;
   border-color: #dbe4dc;
 }
@@ -820,7 +820,7 @@ footer small {
     margin-right: 0;
     letter-spacing: 0.045em;
   }
-  header button:not(.brand) {
+  header .bar > button:not(.brand) {
     padding: 4px;
     font-size: 0.8rem;
   }
