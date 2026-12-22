@@ -39,6 +39,7 @@ test("All page names navigate locally. Camera requests are distinct from navigat
 test("Intent route requires consent, bounds input and rejects invented tools", async () => {
   const original = global.fetch,
     key = process.env.ANTHROPIC_API_KEY,
+    provider = process.env.SANJAYA_INTENT_PROVIDER,
     enabled = process.env.SANJAYA_ENABLE_CLOUD_INTENT;
   const send = (transcript: string, consent = true) => {
     const body = JSON.stringify({
@@ -61,6 +62,7 @@ test("Intent route requires consent, bounds input and rejects invented tools", a
   let calls = 0,
     action = "startLive";
   try {
+    process.env.SANJAYA_INTENT_PROVIDER = "anthropic";
     process.env.ANTHROPIC_API_KEY = "mock";
     global.fetch = async () => {
       calls++;
@@ -97,6 +99,8 @@ test("Intent route requires consent, bounds input and rejects invented tools", a
     expect(await (await send("unknown")).json()).toEqual({ tool: "clarify" });
   } finally {
     global.fetch = original;
+    if (provider === undefined) delete process.env.SANJAYA_INTENT_PROVIDER;
+    else process.env.SANJAYA_INTENT_PROVIDER = provider;
     if (key === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = key;
     if (enabled === undefined) delete process.env.SANJAYA_ENABLE_CLOUD_INTENT;
@@ -708,4 +712,164 @@ test("The latest recognition result wins and a speech network failure offers rec
     "Speech service unavailable",
   );
   await expect(talk).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Extended listening recovers from silence, ignores paused commands and stops on request", async ({
+  page: p,
+}) => {
+  await open(p);
+  const start = p.getByRole("button", {
+    name: "Start voice control",
+    exact: true,
+  });
+  const listening = p.getByRole("button", {
+    name: "Stop listening",
+    exact: true,
+  });
+  await start.click();
+  async function say(text: string) {
+    await expect(listening).toBeVisible();
+    await dispatch(p, text);
+  }
+  await say("Keep listening");
+  await expect(listening).toBeVisible();
+  await p.evaluate(() =>
+    Reflect.get(window, "recognizer").onerror({ error: "no-speech" }),
+  );
+  await say("Pause commands");
+  await say("open settings");
+  await expect(listening).toBeVisible();
+  await expect(p).not.toHaveURL(/#settings$/);
+  await say("Hey Sanjaya");
+  await say("open settings");
+  await expect(p).toHaveURL(/#settings$/);
+  await say("सुनते रहो");
+  await say("सुनना बंद करो");
+  await expect(start).toBeVisible();
+});
+test("Cloudflare intent needs matching consent and validates one allowed action", async () => {
+  const originalFetch = global.fetch;
+  const vars = {
+    SANJAYA_ENABLE_CLOUD_INTENT: "true",
+    SANJAYA_INTENT_PROVIDER: "cloudflare",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    CLOUDFLARE_AI_TOKEN: "test-only",
+  };
+  const old = { ...process.env };
+  let calls = 0,
+    output: unknown = { action: "settings" },
+    payload,
+    auth,
+    url;
+  async function request(transcript: string, provider = "cloudflare") {
+    const body = JSON.stringify({
+      transcript,
+      currentPage: "home",
+      lang: "hi",
+    });
+    const response = await POST(
+      new Request("https://example.org/api/intent", {
+        method: "POST",
+        headers: {
+          "x-intent-consent": provider,
+          "content-length": String(Buffer.byteLength(body)),
+          "content-type": "application/json",
+        },
+        body,
+      }),
+    );
+    return (await response.json()).tool;
+  }
+  try {
+    Object.assign(process.env, vars);
+    global.fetch = async (input, init) => {
+      calls++;
+      auth = new Headers(init?.headers).get("authorization");
+      url = String(input);
+      payload = JSON.parse(String(init?.body)).messages[1].content;
+      return Response.json({ success: true, result: { response: output } });
+    };
+    const phrase = "could you start watching?";
+    expect(await request("go home")).toBe("home");
+    expect(await request(phrase, "anthropic")).toBe("clarify");
+    expect(await request(phrase, "")).toBe("clarify");
+    expect(calls).toBe(0);
+    expect(await request(phrase)).toBe("settings");
+    expect(calls).toBe(1);
+    expect(auth).toBe("Bearer test-only");
+    expect(url).toContain(
+      "api.cloudflare.com/client/v4/accounts/" +
+        vars.CLOUDFLARE_ACCOUNT_ID +
+        "/ai/run/",
+    );
+    expect(JSON.parse(String(payload))).toEqual({
+      transcript: phrase,
+      currentPage: "home",
+      lang: "hi",
+    });
+    output = JSON.stringify({ action: "readText" });
+    expect(await request(phrase)).toBe("readText");
+    for (output of [
+      { action: "confirm" },
+      { action: "settings", second: "sos" },
+      "bad JSON",
+      null,
+    ])
+      expect(await request(phrase)).toBe("clarify");
+    global.fetch = async () => new Response("", { status: 429 });
+    expect(await request(phrase)).toBe("clarify");
+  } finally {
+    global.fetch = originalFetch;
+    for (const k of Object.keys(vars))
+      if (old[k] === undefined) delete process.env[k];
+      else process.env[k] = old[k];
+  }
+});
+
+test("Online commands require a second turn and allow spoken opt-out", async ({
+  page: p,
+}) => {
+  test.skip(
+    process.env.SANJAYA_TEST_CLOUDFLARE !== "true",
+    "Requires the Cloudflare fixture server",
+  );
+  let calls = 0,
+    consent = "";
+  await p.route("**/api/intent", async (route) => {
+    calls++;
+    consent = route.request().headers()["x-intent-consent"];
+    await route.fulfill({ json: { tool: "settings" } });
+  });
+  await open(p);
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  const listening = p.getByRole("button", {
+    name: "Stop listening",
+    exact: true,
+  });
+  async function say(text: string) {
+    await expect(listening).toBeVisible();
+    await dispatch(p, text);
+  }
+  await say("allow online commands");
+  await say("could you start watching?");
+  await say("enable online commands");
+  await expect(p.locator(".announcement")).toContainText(
+    "Cloudflare Workers AI",
+  );
+  await say("cancel");
+  await say("could you start watching?");
+  await say("enable online commands");
+  expect(calls).toBe(0);
+  await say("allow online commands");
+  await say("go home");
+  expect(calls).toBe(0);
+  await say("could you start watching?");
+  await expect(p).toHaveURL(/#settings$/);
+  expect(consent).toBe("cloudflare");
+  await say("disable online commands");
+  await say("could you start watching?");
+  await say("stop listening");
+  expect(calls).toBe(1);
 });

@@ -14,6 +14,8 @@ test.each([
     h,
     localOnly: false,
     session: false,
+    extended: false,
+    paused: false,
     toggleSession: vi.fn(),
     endSession: vi.fn(),
     registerReceiver: vi.fn(),

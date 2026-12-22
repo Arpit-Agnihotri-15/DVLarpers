@@ -23,7 +23,13 @@ import { Reader, Guide } from "./Reader";
 import { Offline } from "./Offline";
 import Coach from "./Coach";
 import { DocumentInput } from "./DocumentInput";
-import { useState, useEffect, useRef, useEffectEvent } from "react";
+import {
+  useCallback,
+  useState,
+  useEffect,
+  useRef,
+  useEffectEvent,
+} from "react";
 import {
   ArrowLeft,
   Camera,
@@ -90,8 +96,18 @@ export default function Assistant({
   intentAvailable,
 }: {
   cloud: boolean;
-  intentAvailable: boolean;
+  intentAvailable: "cloudflare" | "anthropic" | null;
 }) {
+  const consentUntil = useRef(0);
+  const intent = useRef<AbortController | null>(null);
+  const abortRequest = useCallback(() => {
+    intent.current?.abort();
+    intent.current = null;
+  }, []);
+  const cancelIntent = useCallback(() => {
+    consentUntil.current = 0;
+    abortRequest();
+  }, [abortRequest]);
   const [detailed, detail] = useState(false);
   const [pending, setPending] = useState(false);
   const [localOnly, setLocalOnly] = useState(false);
@@ -345,7 +361,7 @@ export default function Assistant({
   const mic = useMicrophone(
     h,
     () => {
-      cancelIntent();
+      abortRequest();
       stop();
       setFeedback("");
     },
@@ -353,6 +369,7 @@ export default function Assistant({
     handleSpeech,
     localOnly,
     () => !busy && !intent.current,
+    cancelIntent,
   );
   function stop() {
     pause(false);
@@ -672,6 +689,21 @@ export default function Assistant({
         .catch(() => {});
   }, [file, device, detailed, screen]);
   const [useAI, allowAI] = useState(false);
+  const providerName =
+    intentAvailable === "cloudflare" ? "Cloudflare Workers AI" : "Anthropic";
+  const onlinePrompt = t(
+    `For this session, send unmatched voice command text, page name and language to Sanjaya and ${providerName}. Leave out private details. This request includes no audio or photos.`,
+    `इस सत्र में अनजान आदेश का पाठ, पेज और भाषा संजय और ${providerName} को भेजें। निजी जानकारी न बोलें। इस अनुरोध में रिकॉर्डिंग और फ़ोटो नहीं हैं।`,
+  );
+  function setOnline(enabled: boolean) {
+    cancelIntent();
+    allowAI(enabled);
+    report(
+      enabled
+        ? t("Online commands enabled.", "ऑनलाइन आदेश चालू हैं।")
+        : t("Online commands off.", "ऑनलाइन आदेश बंद हैं।"),
+    );
+  }
   function changeLocalOnly(next: boolean) {
     mic.endSession();
     cancelIntent();
@@ -685,15 +717,10 @@ export default function Assistant({
   const [launch, setLaunch] = useState(false);
   const sosButton = useRef<HTMLButtonElement>(null);
   const historyStack = useRef<Page[]>([]);
-  const intent = useRef<AbortController | null>(null);
   const [feedback, setFeedback] = useState("");
   function report(message: string, hi = h) {
     setFeedback(message);
     say(message, hi);
-  }
-  function cancelIntent() {
-    intent.current?.abort();
-    intent.current = null;
   }
   useEffect(() => {
     function hide() {
@@ -706,7 +733,7 @@ export default function Assistant({
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", cancelIntent);
     };
-  }, []);
+  }, [cancelIntent]);
   function navigate(page: Page, launchCamera = false, back = false) {
     go(page, true, back, true);
     setLaunch(launchCamera);
@@ -797,8 +824,8 @@ export default function Assistant({
       go("guide", true, false, true);
       report(
         t(
-          "Help. Say start live, stop camera, read text, describe, settings, repeat, slower, go back, or SOS demo. Say stop listening to end voice control.",
-          "सहायता। लाइव शुरू करें, कैमरा रोकें, पाठ पढ़ें, आसपास बताओ, सेटिंग्स, दोहराओ, धीरे बोलो, वापस या एसओएस डेमो कहें। आवाज़ से नियंत्रण बंद करने के लिए सुनना बंद करो कहें।",
+          "Help. Say keep listening for longer pauses, enable online commands for optional AI, start live, stop camera, read text, describe, settings, repeat, slower, go back, or SOS demo. Say stop listening to end voice control.",
+          "सहायता। सुनते रहो, ऑनलाइन आदेश चालू करो, लाइव शुरू करें, कैमरा रोकें, पाठ पढ़ें, आसपास बताओ, सेटिंग्स, दोहराओ, धीरे बोलो, वापस या एसओएस डेमो कहें। आवाज़ से नियंत्रण बंद करने के लिए सुनना बंद करो कहें।",
         ),
       );
     },
@@ -810,6 +837,45 @@ export default function Assistant({
     else actions[command as keyof typeof actions]();
   }
   async function handleSpeech(input: string) {
+    const words = normalize(input);
+    const consentPending = Date.now() < consentUntil.current;
+    consentUntil.current = 0;
+    if (
+      /^(disable online commands|online commands off|ऑनलाइन आदेश बंद करो)$/.test(
+        words,
+      )
+    )
+      return setOnline(false);
+    if (
+      /^(enable online commands|online commands on|ऑनलाइन आदेश चालू करो)$/.test(
+        words,
+      )
+    ) {
+      if (!intentAvailable || localOnly)
+        return report(
+          t(
+            "Online commands unavailable. Local commands still work.",
+            "ऑनलाइन आदेश उपलब्ध नहीं हैं। स्थानीय आदेश चलेंगे।",
+          ),
+        );
+      consentUntil.current = Date.now() + 45000;
+      return report(
+        onlinePrompt +
+          " " +
+          t(
+            "Say allow online commands or cancel.",
+            "ऑनलाइन आदेश स्वीकार या रद्द करें बोलें।",
+          ),
+      );
+    }
+    if (/^(allow online commands|ऑनलाइन आदेश स्वीकार)$/.test(words)) {
+      if (consentPending && intentAvailable && !localOnly)
+        return setOnline(true);
+      return report(
+        t("Say enable online commands first.", "पहले ऑनलाइन आदेश चालू करो बोलें।"),
+      );
+    }
+
     const control = recognizeControl(input);
     const target =
       control &&
@@ -848,7 +914,7 @@ export default function Assistant({
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-intent-consent": "anthropic",
+          "x-intent-consent": intentAvailable,
         },
         body: JSON.stringify({
           transcript: input,
@@ -1133,17 +1199,11 @@ export default function Assistant({
                 {intentAvailable && !localOnly && (
                   <section className="panel">
                     <h2>{t("Voice commands", "आवाज़ से नियंत्रण")}</h2>
-                    <p>
-                      {t(
-                        "For this session, send unmatched Talk commands, page name and language to Sanjaya and Anthropic. Leave out personal details. No recordings or photos are included.",
-                        "इस सत्र में अनजान आदेश का पाठ, पेज और भाषा संजय और Anthropic को भेजें। निजी जानकारी न बोलें। रिकॉर्डिंग और फ़ोटो शामिल नहीं हैं।",
-                      )}
-                    </p>
+                    <p>{onlinePrompt}</p>
                     <button
                       aria-pressed={useAI}
                       onClick={() => {
-                        cancelIntent();
-                        allowAI(!useAI);
+                        setOnline(!useAI);
                       }}
                     >
                       {t("Free-form AI commands", "AI से आदेश समझें")}

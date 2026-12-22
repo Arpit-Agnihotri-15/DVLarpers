@@ -148,6 +148,8 @@ See the [accessibility audit](docs/ACCESSIBILITY_AUDIT.md) for keyboard, reflow 
 
 **Start voice control** is the first keyboard-focusable control inside the workspace on every screen. Activate it once (and grant the browser's microphone permission if prompted), then wait for the high tone and speak one command. A lower tone marks the end; after spoken feedback or analysis, the microphone reopens so you can give the next command without tapping. Say **Help** for commands or **Stop listening** to end the session. The session also stops after a recognition timeout/error, when the page is hidden, or when you change microphone privacy mode. It never starts on its own. Browser microphone support and permission are required.
 
+Say **Keep listening** (सुनते रहो) to retry after quiet turns for up to two minutes of inactivity. **Pause commands** (आदेश रोको) keeps the microphone active but ignores ordinary commands. Say **Resume commands**, **Hey Sanjaya** or **फिर सुनो** on its own, then wait for the tone. **Stop listening** (सुनना बंद करो) turns the microphone off. The browser may process speech while paused. A hidden tab, an error, a silent dialog or repeated immediate disconnects can end the session sooner. No background wake word runs after the session ends.
+
 For one command only, use **Talk** in the bottom bar. The menu and SOS dialog have their own Talk button; during a voice-control session, commands in those dialogs stay scoped to the dialog. When you open **Ask Sanjaya**, the same session lets you ask follow-up questions about your last scan; alternatively use its microphone or type. Browser permission prompts, file picking and account forms still need the device's accessibility tools; voice control is not a substitute for a screen reader.
 
 | What you want | English | हिन्दी |
@@ -190,7 +192,7 @@ The default microphone uses your browser's speech service, which may need a netw
 | Live detection, Pocket tools or **On device** scans | The browser downloads model files. Image processing stays on the device. |
 | **Sanjaya server** scan | Choosing this mode and pressing **Analyze photo** sends a processed image to the app server. The app does not save it to an account. |
 | Voice input and speech | The local intent model runs in the browser. Default browser speech services may process audio or text online. Local-only microphone mode requires device-side input and output voices. |
-| Optional AI commands (disabled by default) | If a deployment explicitly enables the paid integration, and with session consent, unmatched Talk transcripts, language and current screen go to Sanjaya and Anthropic. The app does not save them. Provider data policies apply. |
+| Optional AI commands (disabled by default) | With explicit opt-in, Sanjaya receives unmatched command text, language and current screen and sends them to the selected provider (Cloudflare or Anthropic). The app does not save them. Provider data policies apply. |
 | **Search Wikipedia** | After confirmation, the browser sends the displayed topic directly to Wikipedia. The request excludes images and previous turns. Chat clears when you leave or clear it. |
 | Saved text and accounts | Saved text stays in the tab by default. Notes are readable unless you lock them individually with a passphrase. Browser storage is optional. Supabase handles sign-in and preferences you choose to sync. |
 | Demo SOS | Coordinates stay in the preview and clear when you close it. No alert leaves the app. |
@@ -267,9 +269,20 @@ These are single observations using a simulated camera stream and a phone-sized 
 
 Import this repository into Vercel using the Next.js preset, repository root and Node runtime. Allow npm lifecycle scripts so the model assets are installed. Build with `npm run build`. After deployment, verify the [API samples](docs/API.md) and test camera permissions over HTTPS.
 
-### Optional paid provider (disabled)
+### Optional online voice commands
 
-Keep `SANJAYA_ENABLE_CLOUD_INTENT=false` (or unset) for zero-cost operation. The existing server-side Anthropic integration remains in the source for future deployments. Even if a key exists, the provider is disabled unless the server flag explicitly equals `true`. With the flag enabled, a server-only key and per-session consent would also be required. Local-only microphone mode disables this optional provider. The bundled intent model needs neither the flag nor a key.
+Leave `SANJAYA_ENABLE_CLOUD_INTENT=false` for local intent recognition. The browser speech service is separate. For an optional [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) fallback, the project maintainer can set these server environment variables in Vercel and redeploy. Use the Workers Free plan to prevent paid overages. [Limits and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+| Variable | Server value |
+| --- | --- |
+| SANJAYA_ENABLE_CLOUD_INTENT | true |
+| SANJAYA_INTENT_PROVIDER | cloudflare |
+| CLOUDFLARE_ACCOUNT_ID | Workers AI account ID |
+| CLOUDFLARE_AI_TOKEN | Account-scoped Workers AI API token, stored as a secret |
+
+Never commit a token or expose it through a public browser variable. Missing Cloudflare credentials, invalid replies and quota errors never switch to Anthropic. Existing Anthropic deployments still work with the provider set to `anthropic` or omitted and their original enable flag and key.
+
+On Home, start voice control and say **Enable online commands** (ऑनलाइन आदेश चालू करो). Listen to the disclosure and say **Allow online commands** (ऑनलाइन आदेश स्वीकार) within 45 seconds or **Cancel**. Say **Disable online commands** (ऑनलाइन आदेश बंद करो) to revoke. Settings offers the same option. Permission lasts until revocation, local-only mode or reload. Stopping listening closes the microphone but does not reset this page-level choice. The provider can select only one supported command. It cannot confirm SOS. Ask Sanjaya questions and dialog replies stay in their own flows.
 
 <details>
 <summary><strong>Optional Supabase account setup</strong></summary>

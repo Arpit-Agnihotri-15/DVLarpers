@@ -29,10 +29,21 @@ export function useMicrophone(
   command: Receive,
   localOnly: boolean,
   readyForNext: () => boolean,
+  cancelPending: () => void,
 ) {
   const [listening, setListening] = useState(false);
   const [session, setSession] = useState(false);
   const active = useRef(false);
+  // A longer session is explicitly requested and never persisted between sessions.
+  const extendedUntil = useRef(0);
+  const [extended, setExtended] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const silentTurns = useRef(0);
+  function extend() {
+    extendedUntil.current = Date.now() + 120000;
+    setExtended(true);
+  }
   const quietSince = useRef(0);
   const receivers = useRef(new Map<HTMLElement, Receive>());
   const registerReceiver = useCallback(
@@ -76,6 +87,11 @@ export function useMicrophone(
     } catch {}
   }, [beep]);
   const endSession = useCallback(() => {
+    extendedUntil.current = 0;
+    silentTurns.current = 0;
+    pausedRef.current = false;
+    setPaused(false);
+    setExtended(false);
     active.current = false;
     setSession(false);
     cancel();
@@ -85,6 +101,7 @@ export function useMicrophone(
   function stopSession() {
     const wasActive = active.current;
     endSession();
+    cancelPending();
     if (wasActive) report(endMessage());
   }
   useEffect(() => {
@@ -113,6 +130,18 @@ export function useMicrophone(
     const Engine = recognitionEngine();
     function fail(idle = false) {
       const wasActive = active.current;
+      // Bound rapid restarts on browsers that immediately end recognition.
+      if (
+        idle &&
+        wasActive &&
+        Date.now() < extendedUntil.current &&
+        !document.hidden &&
+        !document.querySelector("dialog[open]") &&
+        ++silentTurns.current <= 18
+      ) {
+        cancel();
+        return;
+      }
       endSession();
       if (idle && wasActive) {
         report(
@@ -150,9 +179,61 @@ export function useMicrophone(
         const text = e.results[e.resultIndex ?? 0]?.[0]?.transcript?.trim();
         if (!text) return fail();
         cancel();
-        if (active.current && endWords.test(commandPhrase(text))) {
+        const phrase = commandPhrase(text);
+        if (active.current && endWords.test(phrase)) {
           stopSession();
           return;
+        }
+        if (active.current) {
+          if (pausedRef.current) {
+            if (
+              !/^(resume commands|resume listening|hey sanjaya|hey sanjay|संजय|फिर सुनो|सुनना शुरू करो)$/.test(
+                phrase,
+              )
+            ) {
+              if (Date.now() >= extendedUntil.current) stopSession();
+              return;
+            }
+            pausedRef.current = false;
+            setPaused(false);
+            silentTurns.current = 0;
+            extend();
+            report(h ? "फिर सुन रहे हैं।" : "Commands resumed.");
+            return;
+          }
+          silentTurns.current = 0;
+          if (!document.querySelector("dialog[open]")) {
+            if (
+              /^(keep listening|stay listening|सुनते रहो|सुनते रहें|sunte raho)$/.test(
+                phrase,
+              )
+            ) {
+              extend();
+              report(
+                h
+                  ? "दो मिनट की चुप्पी तक सुनेंगे। रोकने के लिए सुनना बंद करो बोलें।"
+                  : "Listening through pauses for up to two minutes of silence. Say pause commands or stop listening.",
+              );
+              return;
+            }
+            if (
+              /^(pause commands|pause voice control|आदेश रोकें|आदेश रोको)$/.test(
+                phrase,
+              )
+            ) {
+              cancelPending();
+              extend();
+              pausedRef.current = true;
+              setPaused(true);
+              report(
+                h
+                  ? "आदेश रुके हैं। माइक चालू है। फिर सुनो या सुनना बंद करो बोलें।"
+                  : "Commands paused. The microphone stays active. Say resume commands or stop listening.",
+              );
+              return;
+            }
+          }
+          if (extendedUntil.current) extend();
         }
         receive(text);
       };
@@ -173,7 +254,15 @@ export function useMicrophone(
         if (current.current === r) fail(true);
       };
       setListening(true);
-      timer.current = window.setTimeout(() => fail(true), 15000);
+      const remaining = extendedUntil.current
+        ? extendedUntil.current - Date.now()
+        : 15000;
+      timer.current = window.setTimeout(
+        () => {
+          if (current.current === r) fail(true);
+        },
+        Math.min(15000, Math.max(1, remaining)),
+      );
       r.start();
     } catch {
       fail();
@@ -200,6 +289,8 @@ export function useMicrophone(
   }
   const tick = useEffectEvent(() => {
     if (!active.current || document.hidden || current.current) return;
+    if (extendedUntil.current && Date.now() >= extendedUntil.current)
+      return stopSession();
     const synth = window.speechSynthesis;
     if (synth?.speaking || synth?.pending || !readyForNext()) {
       quietSince.current = Date.now();
@@ -217,6 +308,8 @@ export function useMicrophone(
   return {
     h,
     session,
+    extended,
+    paused,
     toggleSession,
     endSession,
     registerReceiver,
@@ -287,7 +380,8 @@ export function MicButton({
 }
 
 export function VoiceControlButton() {
-  const { h, session, listening, toggleSession, localOnly } = useMic();
+  const { h, session, listening, toggleSession, localOnly, extended, paused } =
+    useMic();
   const description = useId();
   return (
     <section
@@ -311,17 +405,25 @@ export function VoiceControlButton() {
             : "Start voice control"}
       </button>
       <small id={description}>
-        {session
-          ? listening
+        {paused
+          ? h
+            ? "माइक चालू है। फिर सुनो या सुनना बंद करो बोलें।"
+            : "Mic active. Say resume commands or stop listening."
+          : extended
             ? h
-              ? "सुन रहे हैं। एक आदेश बोलें।"
-              : "Listening. Say one command."
-            : h
-              ? "जवाब के बाद फिर सुनेंगे।"
-              : "Listening resumes after the response."
-          : h
-            ? "एक बार दबाएँ, फिर संकेत के बाद बोलें। सहायता या सुनना बंद करो कहें।"
-            : "Activate once, then speak after each tone. Say help or stop listening."}{" "}
+              ? "दो मिनट की चुप्पी तक माइक चालू है। सुनना बंद करो बोलें।"
+              : "Extended session. Stops after two minutes of silence. Say stop listening."
+            : session
+              ? listening
+                ? h
+                  ? "सुन रहे हैं। एक आदेश बोलें।"
+                  : "Listening. Say one command."
+                : h
+                  ? "जवाब के बाद फिर सुनेंगे।"
+                  : "Listening resumes after the response."
+              : h
+                ? "एक बार दबाएँ, फिर संकेत के बाद बोलें। सुनते रहो, सहायता या सुनना बंद करो कहें।"
+                : "Activate once, then speak after each tone. Say keep listening, help or stop listening."}{" "}
         {localOnly
           ? h
             ? "केवल डिवाइस पर।"

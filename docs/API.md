@@ -26,6 +26,8 @@ Send JSON up to 2,048 bytes with exactly three fields. The response contains one
 ```
 
 - `transcript` contains 1–240 characters. The page must be a known destination. Language is `en` or `hi`.
-- The client and route match supported commands with the bundled model first. The paid provider is disabled by default, even when a key exists. With the server flag `SANJAYA_ENABLE_CLOUD_INTENT` explicitly enabled, unmatched Talk requests require session opt-in and the header `x-intent-consent: anthropic` to use the configured provider. No audio, image, account information or chat history is included.
+- The client and route match supported commands with the bundled model first. The optional online provider is disabled by default, even when a key exists. With the server flag `SANJAYA_ENABLE_CLOUD_INTENT` explicitly enabled, unmatched voice commands require session opt-in. The client sends `x-intent-consent: cloudflare` or `x-intent-consent: anthropic` matching the server selection. Cloudflare Workers AI runs Llama 3.1 8B Instruct in JSON mode. The server validates the single action against its allowlist. No audio, image, account information or chat history is included.
 - Unknown commands, missing provider configuration, invalid model output and provider timeouts return `clarify`. The client supplies localized wording. SOS confirmations stay in the open dialog and never use this route.
 - Cross-site requests, unsupported media types and invalid payloads are rejected. Provider calls have a five-second timeout and per-instance limits of three concurrent calls and 40 requests per minute. Apply deployment-wide limits separately.
+
+After a production build, run `SANJAYA_TEST_CLOUDFLARE=true npx playwright test tests/commands.spec.ts` on a free test port. The test server uses dummy credentials. The consent test intercepts the intent request and the route test mocks the provider response. Neither test measures real speech accuracy or model quality.
