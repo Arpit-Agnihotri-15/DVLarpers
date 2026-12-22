@@ -13,7 +13,7 @@
   <a href="https://sanjaya-dvlarpers.vercel.app/"><strong>Open web app on Vercel</strong></a> &nbsp; · &nbsp;
   <a href="https://sanjaya-dvlarpers.vercel.app/demo.html"><strong>Watch demo (1:57)</strong></a> &nbsp; · &nbsp;
   <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk"><strong>Download APK</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx"><strong>PowerPoint</strong></a>
+  <a href="docs/Sanjaya_HOD.pptx"><strong>HOD PowerPoint</strong></a>
 </p>
 
 <p align="center">
@@ -37,7 +37,8 @@ Code Variant National Level Hackathon · CV-P03-035 · AI Visual Assistance & Em
 | Web app | [Launch as a guest](https://sanjaya-dvlarpers.vercel.app/) · [Phone QR](docs/phone.png) |
 | Narrated walkthrough | [Download MP4](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.mp4) · [Captions](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.vtt) · [Presenter script](docs/DEMO_SCRIPT.md) |
 | Android 8.0 and later | [Signed APK, 108 MB](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk) · [Installation guide](docs/APK_PLAN.md) |
-| Presentation | [Download five slides with speaker notes](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx) |
+| HOD presentation | [Seven slides with speaker notes](docs/Sanjaya_HOD.pptx) covering the working voice demo, proposed reading checks and evaluation plan. |
+| Hackathon presentation | [Download five slides with speaker notes](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx) |
 | Source and downloads | [Source repository](https://github.com/Arpit-Agnihotri-15/DVLarpers) · [Release files](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/tag/v3.0.0) · [SHA-256 checksums](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/SHA256SUMS.txt) |
 
 The video shows the web app using a simulated indoor camera feed and test location permissions. Recognition runs on the sample images. No emergency message leaves the app.
