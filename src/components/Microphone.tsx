@@ -16,11 +16,11 @@ import {
   type Recognition,
 } from "../services/speech";
 
-import { normalize } from "../services/commands";
+import { commandPhrase } from "../services/commands";
 
 type Receive = (text: string) => void;
 const endWords =
-  /^(stop listening|stop voice control|end voice control|turn off voice control|सुनना रोकें|सुनना बंद करो|आवाज़ से नियंत्रण बंद करें|वॉइस कंट्रोल बंद करो)$/;
+  /^(stop listening|stop voice control|end voice control|turn off voice control|सुनना रोकें|सुनना बंद करो|सुनना बंद करें|सुनना बंद कर दो|स्टॉप लिसनिंग|आवाज़ से नियंत्रण बंद करें|वॉइस कंट्रोल बंद करो)$/;
 
 export function useMicrophone(
   h: boolean,
@@ -147,17 +147,27 @@ export function useMicrophone(
       };
       r.onresult = (e) => {
         if (current.current !== r) return;
-        const text = e.results[0]?.[0]?.transcript?.trim();
+        const text = e.results[e.resultIndex ?? 0]?.[0]?.transcript?.trim();
         if (!text) return fail();
         cancel();
-        if (active.current && endWords.test(normalize(text))) {
+        if (active.current && endWords.test(commandPhrase(text))) {
           stopSession();
           return;
         }
         receive(text);
       };
       r.onerror = (event) => {
-        if (current.current === r) fail(event?.error === "no-speech");
+        if (current.current !== r) return;
+        if (event?.error === "network") {
+          endSession();
+          report(
+            h
+              ? "आवाज़ सेवा से संपर्क नहीं हुआ। इंटरनेट जाँचें या आदेश लिखें।"
+              : "Speech service unavailable. Check your connection or type a command in Ask Sanjaya.",
+          );
+          return;
+        }
+        fail(event?.error === "no-speech");
       };
       r.onend = () => {
         if (current.current === r) fail(true);

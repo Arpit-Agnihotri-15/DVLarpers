@@ -4,7 +4,10 @@ import {
   localCommand,
   isCommand,
 } from "../src/services/commands";
-import { recognizeCommand } from "../src/services/intent-model";
+import {
+  recognizeCommand,
+  recognizeControl,
+} from "../src/services/intent-model";
 import { pages } from "../src/components/pages";
 import { POST } from "../src/app/api/intent/route";
 
@@ -548,4 +551,161 @@ test("Voice control reads a label, answers a follow-up and saves the result with
   await dispatch(p, "save text");
   await expect(p).toHaveURL(/#activity$/);
   await expect(p.locator("main")).toContainText("MANGO");
+});
+
+test("Home returns from every workspace and announces an already active Home", async ({
+  page: p,
+}) => {
+  await open(p);
+  for (const page of destinations.filter((k) => k !== "home")) {
+    await speak(p, "open " + pages[page][0]);
+    await expect(p.locator("main")).toHaveAttribute("data-view", page, {
+      timeout: 2500,
+    });
+    await speak(p, "Home");
+    await expect(p.locator("main")).toHaveAttribute("data-view", "home", {
+      timeout: 2500,
+    });
+    await expect(p.locator("body")).toHaveAttribute("data-spoken", /Home/, {
+      timeout: 1500,
+    });
+  }
+  await speak(p, "go home");
+  await expect(p.locator(".announcement")).toContainText("already on Home");
+  await speak(p, "open settings");
+  await p.getByRole("button", { name: "Menu", exact: true }).click();
+  await speak(p, "go back home");
+  await expect(p).toHaveURL(/#home$/);
+  await speak(p, "open settings");
+  await speak(p, "Hindi");
+  await speak(p, "संजय होम");
+  await expect(p).toHaveURL(/#home$/);
+  await expect(p.locator("body")).toHaveAttribute("data-spoken", /होम/);
+});
+
+test("Common voice transcripts route correctly and preserve intent boundaries", () => {
+  for (const q of [
+    "Home",
+    "Go home",
+    "home page",
+    "homepage",
+    "Go to the home screen",
+    "go back home",
+    "अरे संजय होम",
+    "संजय होम",
+    "होम पे जाओ",
+    "होम पर वापस जाएं",
+    "Home jao",
+    "Sanjay, home!",
+    "होम स्क्रीन",
+    "घर वापस जाओ",
+    "return home",
+    "Take me home",
+    "होम पर जाएँ",
+  ])
+    expect(recognizeCommand(q, pages), q).toBe("home");
+  for (const q of [
+    "don't go home",
+    "home and start camera",
+    "home or settings",
+    "होम मत जाओ",
+    "call home",
+    "home address",
+    "go home and send sos",
+  ])
+    expect([undefined, "clarify"], q).toContain(recognizeCommand(q, pages));
+});
+
+test("Hands-free sample demo reads, repeats, saves and returns home", async ({
+  page: p,
+}) => {
+  await open(p);
+  await p
+    .getByRole("button", { name: "Start voice control", exact: true })
+    .click();
+  async function say(text: string) {
+    await expect(
+      p.getByRole("button", { name: "Stop listening", exact: true }),
+    ).toBeVisible();
+    await dispatch(p, text);
+  }
+  await say("Open read text");
+  await expect(p).toHaveURL(/#text$/);
+  await say("Try sample");
+  await expect(p.locator('[data-voice="analyze"]')).toBeEnabled();
+  await say("Analyze photo");
+  await expect(p.locator(".result").first()).toContainText("MANGO", {
+    timeout: 30000,
+  });
+  await say("Repeat");
+  await expect(p.locator("body")).toHaveAttribute("data-spoken", /MANGO/);
+  await say("Save text");
+  await expect(p).toHaveURL(/#activity$/);
+  await expect(p.locator("main")).toContainText("MANGO");
+  await say("Go home");
+  await expect(p).toHaveURL(/#home$/);
+  await say("Stop listening");
+  await expect(
+    p.getByRole("button", { name: "Start voice control", exact: true }),
+  ).toBeVisible();
+});
+
+test("Documented English and Hindi commands match their actions and contextual controls", () => {
+  const actions = {
+    text: ["Open Read text", "पाठ पढ़ें खोलें"],
+    settings: ["Open settings", "सेटिंग्स खोलें", "सेटिंग खोलो"],
+    readText: ["Read text", "पाठ पढ़ें", "रीड टेक्स्ट"],
+    describe: ["What's in front of me?", "मेरे सामने क्या है?"],
+    startLive: ["Start live", "लाइव शुरू करें", "लाइव चालू करो"],
+    stopLive: ["Stop camera", "कैमरा रोकें", "लाइव बंद करो"],
+    repeat: ["Repeat", "दोहराओ", "रिपीट"],
+    slower: ["Slower", "धीरे बोलो"],
+    faster: ["Faster", "तेज बोलो"],
+    stop: ["Stop", "रुको"],
+    hindi: ["Hindi", "हिंदी"],
+    english: ["English", "अंग्रेज़ी"],
+    back: ["Go back", "वापस", "गो बैक"],
+    help: ["Help", "सहायता", "हेल्प"],
+    sos: ["SOS", "एस ओ एस"],
+  };
+  const controls = {
+    people: ["People only", "केवल लोग"],
+    saveResult: ["Save text", "पाठ सहेजें", "सेव टेक्स्ट"],
+    sections: ["Read in sections", "भागों में पढ़ें"],
+    section: ["Read section", "भाग सुनें"],
+    next: ["Next", "आगे"],
+    sample: ["Try sample", "नमूना"],
+    analyze: ["Analyze photo", "Analyse photo", "फ़ोटो जाँचें"],
+    guided: ["Guided camera", "कैमरा मार्गदर्शन"],
+    capture: ["Capture now", "फ़ोटो लें"],
+  };
+  for (const [action, phrases] of Object.entries(actions))
+    for (const phrase of phrases)
+      expect(recognizeCommand(phrase, pages), phrase).toBe(action);
+  for (const [control, phrases] of Object.entries(controls))
+    for (const phrase of phrases)
+      expect(recognizeControl(phrase), phrase).toBe(control);
+});
+test("The latest recognition result wins and a speech network failure offers recovery", async ({
+  page: p,
+}) => {
+  await open(p);
+  await speak(p, "open settings");
+  const talk = p.getByRole("button", { name: "Talk", exact: true });
+  await talk.click();
+  await p.evaluate(() =>
+    Reflect.get(window, "recognizer").onresult({
+      resultIndex: 1,
+      results: [[{ transcript: "settings" }], [{ transcript: "home" }]],
+    }),
+  );
+  await expect(p).toHaveURL(/#home$/);
+  await talk.click();
+  await p.evaluate(() =>
+    Reflect.get(window, "recognizer").onerror({ error: "network" }),
+  );
+  await expect(p.locator(".announcement")).toContainText(
+    "Speech service unavailable",
+  );
+  await expect(talk).toHaveAttribute("aria-pressed", "false");
 });

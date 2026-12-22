@@ -247,7 +247,11 @@ export default function Live({
             filter(!people);
             draw([]);
             status("");
-            stop();
+            say(
+              people
+                ? t("Showing all objects.", "सभी वस्तुएँ दिख रही हैं।")
+                : t("People only.", "केवल लोग।"),
+            );
           }}
         >
           {t("People only", "केवल लोग")}

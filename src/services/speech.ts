@@ -10,7 +10,10 @@ export type Recognition = {
   onstart(): void;
   onerror(event?: { error?: string }): void;
   onend(): void;
-  onresult(e: { results: { transcript: string }[][] }): void;
+  onresult(e: {
+    resultIndex?: number;
+    results: { transcript: string }[][];
+  }): void;
 };
 type PackOptions = { langs: string[]; processLocally: true };
 type Engine = {

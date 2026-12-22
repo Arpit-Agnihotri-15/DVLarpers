@@ -710,6 +710,21 @@ export default function Assistant({
   function navigate(page: Page, launchCamera = false, back = false) {
     go(page, true, back, true);
     setLaunch(launchCamera);
+    if (page === "home") {
+      main.current?.focus();
+      window.scrollTo(0, 0);
+      return report(
+        screen === "home"
+          ? t(
+              "You’re already on Home. Say help for commands.",
+              "आप पहले से होम पर हैं। आदेशों के लिए सहायता कहें।",
+            )
+          : t(
+              "Home. Say read text, describe or help.",
+              "होम। पाठ पढ़ें, आसपास बताओ या सहायता कहें।",
+            ),
+      );
+    }
     const message =
       page === "text"
         ? t(

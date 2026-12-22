@@ -157,8 +157,10 @@ For one command only, use **Talk** in the bottom bar. The menu and SOS dialog ha
 | Control speech | Repeat · Slower · Faster · Stop | दोहराओ · धीरे बोलो · तेज बोलो · रुको |
 | Save or read a result | Save text · Read in sections · Read section · Next | पाठ सहेजें · भागों में पढ़ें · भाग सुनें · आगे |
 | Change language | Hindi · English | हिंदी · अंग्रेज़ी |
-| Navigate | Go back · Home · Help | वापस · होम · सहायता |
+| Navigate | Go back · Home · Go home · Home screen · Help | वापस · होम · होम पर जाओ · सहायता |
 | Practice an alert | SOS, then Yes or Cancel | एस ओ एस, फिर हाँ या रद्द करें |
+
+For a camera-free voice demo, choose **Start voice control**. Wait for the high tone before each command. Say **Open Read text**, **Try sample**, **Analyze photo**, **Repeat**, **Save text**, **Go home**, then **Stop listening**. The sample reads “MANGO JUICE” and “250 ml”. If the microphone times out, start voice control again. If the speech service is unavailable, use the matching buttons or type **Go home** in Ask Sanjaya.
 
 Hold the camera steady for about two seconds after permission is granted. Say **Open Read text** or **Open Describe surroundings** to use the gallery, **Try sample** and **Analyze photo**, or **Guided camera** and **Capture now**. Server analysis still requires choosing the server mode. Voice commands cannot grant browser permissions, submit account forms or delete notes.
 

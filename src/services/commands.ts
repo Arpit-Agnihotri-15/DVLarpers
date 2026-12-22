@@ -27,6 +27,9 @@ export type Destination = (typeof destinations)[number];
 const aliases = {
   startLive: [
     "start live",
+    "लाइव चालू करो",
+    "लाइव शुरू करो",
+    "स्टार्ट लाइव",
     "start live detection",
     "start camera",
     "लाइव शुरू करें",
@@ -37,6 +40,8 @@ const aliases = {
   stopLive: [
     "stop camera",
     "stop live",
+    "लाइव बंद करो",
+    "स्टॉप कैमरा",
     "stop live detection",
     "कैमरा रोकें",
     "लाइव रोकें",
@@ -75,6 +80,10 @@ const aliases = {
     "read this label",
     "read the label",
     "पाठ पढ़ें",
+    "पाठ पढ़े",
+    "पाठ पढ़ो",
+    "टेक्स्ट पढ़ो",
+    "रीड टेक्स्ट",
     "यह लेबल पढ़ें",
     "पढ़ो",
     "इसे पढ़ो",
@@ -89,6 +98,8 @@ const aliases = {
     "read again",
     "read it again",
     "दोहराओ",
+    "दोबारा बोलो",
+    "रिपीट",
     "दोहराएँ",
     "फिर सुनें",
     "फिर से पढ़ें",
@@ -107,6 +118,8 @@ const aliases = {
   stop: ["stop", "stop speech", "quiet", "रुको", "रुकें", "चुप", "आवाज़ रोकें", "ruko"],
   back: [
     "go back",
+    "गो बैक",
+    "वापस जाएं",
     "back",
     "previous screen",
     "वापस",
@@ -151,6 +164,7 @@ const aliases = {
     "commands",
     "voice commands",
     "what can i say",
+    "हेल्प",
     "what can i do",
     "available commands",
     "मदद करें",
@@ -174,10 +188,21 @@ const names: Partial<Record<Destination, string[]>> = {
   voice: ["ask sanjaya", "ask sanjay", "संजय से पूछें"],
   account: ["खाता", "account"],
   activity: ["saved notes", "recent", "सहेजा पाठ"],
-  settings: ["सेटिंग"],
+  settings: ["सेटिंग", "सेटिंग्स", "सेटिंग खोलो", "सेटिंग्स खोलो"],
   setup: ["personalize", "सेटअप"],
   tools: ["scan code"],
-  home: ["होम पेज", "घर"],
+  home: [
+    "home page",
+    "home screen",
+    "homepage",
+    "main menu",
+    "main screen",
+    "होम पेज",
+    "होम स्क्रीन",
+    "होमपेज",
+    "मुख्य पृष्ठ",
+    "घर",
+  ],
 };
 export function normalize(input: string) {
   return input
@@ -190,13 +215,30 @@ export function normalize(input: string) {
     .replace(/^(?:hey sanjaya |sanjaya |please |कृपया )+/, "")
     .replace(/ please$/, "");
 }
+// Keep navigation variants separate from SOS confirmation parsing.
+export function commandPhrase(input: string) {
+  return normalize(input)
+    .replace(/^(?:(?:hey |ok )?sanjay(?:a)? |(?:अरे |हे )?संजय(?:ा)? )/, "")
+    .replace(/^(?:please |कृपया )/, "");
+}
+
 export function localCommand(
   input: string,
   pages: Record<Destination, readonly [string, string, unknown]>,
 ): Command | undefined {
-  const phrase = normalize(input);
+  const phrase = commandPhrase(input);
   for (const [key, variants] of Object.entries(aliases))
     if (variants.some((v) => normalize(v) === phrase)) return key as Command;
+  // Match the whole utterance. Never infer navigation from a word inside a question.
+  if (
+    /^(?:(?:go back|go|back|return|take me back|take me|bring me|navigate)(?: to)? (?:the )?)?(?:home|homepage|home page|home screen|main menu|main screen)$/.test(
+      phrase,
+    ) ||
+    /^(?:home|होम|घर)(?: पेज| स्क्रीन| page| screen)?(?: पर| पे| pe| par)?(?: वापस| wapas)? (?:जाओ|जाना|जाएं|जाएँ|चलो|ले चलो|ले जाओ|jao|chalo|le jao|kholo)$/.test(
+      phrase,
+    )
+  )
+    return "home";
   const target = phrase
     .replace(/^(open|show|go to|take me to) /, "")
     .replace(/ (खोलें|खोलो|kholo)$/, "");
@@ -213,6 +255,8 @@ export function localCommand(
 const controls = {
   saveResult: [
     "save text",
+    "सेव टेक्स्ट",
+    "पाठ सेव करो",
     "save result",
     "save this",
     "पाठ सहेजें",
@@ -231,6 +275,8 @@ const controls = {
   endCamera: [
     "stop camera",
     "stop live",
+    "लाइव बंद करो",
+    "स्टॉप कैमरा",
     "stop live detection",
     "कैमरा रोकें",
     "लाइव रोकें",
@@ -251,7 +297,7 @@ const controls = {
   speech: ["toggle speech", "आवाज़ बदलें"],
 };
 export function localControl(input: string) {
-  const phrase = normalize(input);
+  const phrase = commandPhrase(input);
   return Object.entries(controls).find(([, variants]) =>
     variants.some((v) => normalize(v) === phrase),
   )?.[0];
