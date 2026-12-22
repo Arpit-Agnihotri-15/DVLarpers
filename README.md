@@ -37,7 +37,7 @@ Code Variant National Level Hackathon · CV-P03-035 · AI Visual Assistance & Em
 | Web app | [Launch as a guest](https://sanjaya-dvlarpers.vercel.app/) · [Phone QR](docs/phone.png) |
 | Narrated walkthrough | [Download MP4](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.mp4) · [Captions](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-demo.vtt) · [Presenter script](docs/DEMO_SCRIPT.md) |
 | Android 8.0 and later | [Signed APK, 108 MB](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-3.0.apk) · [Installation guide](docs/APK_PLAN.md) |
-| HOD presentation | [Seven slides with speaker notes](docs/Sanjaya_HOD.pptx) covering the working voice demo, proposed reading checks and evaluation plan. |
+| HOD presentation | [Nine slides with speaker notes](docs/Sanjaya_HOD.pptx) covering published Indian research, the working voice demo, proposed reading checks and evaluation plan. |
 | Hackathon presentation | [Download five slides with speaker notes](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/Sanjaya-DVlarpers.pptx) |
 | Source and downloads | [Source repository](https://github.com/Arpit-Agnihotri-15/DVLarpers) · [Release files](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/tag/v3.0.0) · [SHA-256 checksums](https://github.com/Arpit-Agnihotri-15/DVLarpers/releases/download/v3.0.0/SHA256SUMS.txt) |
 
