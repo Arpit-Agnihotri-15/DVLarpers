@@ -11,6 +11,8 @@ import {
 } from "./Microphone";
 import {
   destinations,
+  controlsForPage,
+  contextualTool,
   normalize,
   isCommand,
   type Command,
@@ -692,8 +694,8 @@ export default function Assistant({
   const providerName =
     intentAvailable === "cloudflare" ? "Cloudflare Workers AI" : "Anthropic";
   const onlinePrompt = t(
-    `For this session, send unmatched voice command text, page name and language to Sanjaya and ${providerName}. Leave out private details. This request includes no audio or photos.`,
-    `इस सत्र में अनजान आदेश का पाठ, पेज और भाषा संजय और ${providerName} को भेजें। निजी जानकारी न बोलें। इस अनुरोध में रिकॉर्डिंग और फ़ोटो नहीं हैं।`,
+    `For this session, send unmatched voice command text, page name, available action names and language to Sanjaya and ${providerName}. Leave out private details. This request includes no audio or photos.`,
+    `इस सत्र में अनजान आदेश का पाठ, पेज, उपलब्ध क्रियाओं के नाम और भाषा संजय और ${providerName} को भेजें। निजी जानकारी न बोलें। इस अनुरोध में रिकॉर्डिंग और फ़ोटो नहीं हैं।`,
   );
   function setOnline(enabled: boolean) {
     cancelIntent();
@@ -836,7 +838,27 @@ export default function Assistant({
       navigate(command as Destination);
     else actions[command as keyof typeof actions]();
   }
+  function findControl(control: string) {
+    return Array.from(
+      main.current?.querySelectorAll<HTMLElement>("[data-voice]") || [],
+    ).find(
+      (el) =>
+        el.dataset.voice === control &&
+        el.getClientRects().length &&
+        (!el.checkVisibility || el.checkVisibility()) &&
+        !el.matches(":disabled,[aria-disabled=true]"),
+    );
+  }
+  function activateControl(control: string) {
+    const target = findControl(control);
+    if (!target || document.querySelector("dialog[open]")) return false;
+    report(target.innerText.trim());
+    target.click();
+    return true;
+  }
   async function handleSpeech(input: string) {
+    if (document.querySelector("dialog[open]")) return;
+    abortRequest();
     const words = normalize(input);
     const consentPending = Date.now() < consentUntil.current;
     consentUntil.current = 0;
@@ -877,21 +899,7 @@ export default function Assistant({
     }
 
     const control = recognizeControl(input);
-    const target =
-      control &&
-      main.current?.querySelector<HTMLElement>(
-        '[data-voice="' + control + '"]',
-      );
-    if (
-      target &&
-      target.getClientRects().length &&
-      !target.matches(":disabled")
-    ) {
-      const label = target.innerText.trim();
-      report(label);
-      target.click();
-      return;
-    }
+    if (control && activateControl(control)) return;
     if (/^(read (it )?again|फिर से पढ़ें)$/.test(normalize(input)) && result)
       return report(
         output(result, h),
@@ -907,6 +915,7 @@ export default function Assistant({
       input.length > 240
     )
       return clarify();
+    const availableControls = controlsForPage(screen).filter(findControl);
     const job = (intent.current = new AbortController());
     setFeedback(t("Understanding…", "समझ रहे हैं…"));
     try {
@@ -920,11 +929,20 @@ export default function Assistant({
           transcript: input,
           currentPage: screen,
           lang: h ? "hi" : "en",
+          ...(availableControls.length ? { availableControls } : {}),
         }),
         signal: AbortSignal.any([job.signal, AbortSignal.timeout(6500)]),
       });
       const tool = response.ok && (await response.json()).tool;
-      if (!job.signal.aborted) run(isCommand(tool) ? tool : "clarify");
+      if (!job.signal.aborted && !document.querySelector("dialog[open]")) {
+        if (isCommand(tool)) run(tool);
+        else {
+          const control = availableControls.find(
+            (c) => contextualTool(c) === tool,
+          );
+          if (!control || !activateControl(control)) clarify();
+        }
+      }
     } catch {
       if (!job.signal.aborted) clarify();
     } finally {
@@ -1266,6 +1284,7 @@ export default function Assistant({
               key={version}
               {...{ h, result, say, stop }}
               run={run}
+              runVoiceCommand={handleSpeech}
             />
           </section>
         ) : screen !== "scene" && screen !== "text" ? (

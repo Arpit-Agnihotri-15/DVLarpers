@@ -13,6 +13,7 @@ export default function Voice({
   say,
   stop,
   run,
+  runVoiceCommand,
 }: {
   h: boolean;
   compare: Result | null;
@@ -20,6 +21,7 @@ export default function Voice({
   say: (s: string, hi?: boolean) => void;
   stop: () => void;
   run: (command: Command) => void;
+  runVoiceCommand: (transcript: string) => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
   const [question, ask] = useState(""),
@@ -77,6 +79,8 @@ export default function Voice({
     ask("");
     cancel();
     stop();
+    const explicit = q.match(/^(?:command|आदेश)[\s:]+(.+)$/i);
+    if (explicit) return runVoiceCommand(explicit[1]);
     const command = recognizeCommand(q, pages);
     if (command === "repeat") {
       if (history.length) return say(history.at(-1)!.text, h);
@@ -165,8 +169,8 @@ export default function Voice({
     <div className="voice">
       <p>
         {t(
-          "Ask about your last scan, calculations, units or a new topic. Microphone audio may go to your browser’s speech service. Chat clears when you leave.",
-          "पिछली जाँच, गणना, इकाई या नए विषय पर सवाल पूछें। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। बाहर जाने पर बातचीत मिटती है।",
+          "Ask about your last scan, calculations, units or a new topic. Microphone audio may go to your browser’s speech service. Start with “Command” to use voice actions. Chat clears when you leave.",
+          "पिछली जाँच, गणना, इकाई या नए विषय पर सवाल पूछें। ब्राउज़र आवाज़ ऑनलाइन भेज सकता है। आवाज़ के आदेश के लिए “आदेश” से शुरू करें। बाहर जाने पर बातचीत मिटती है।",
         )}
       </p>
       {history.length > 0 && (

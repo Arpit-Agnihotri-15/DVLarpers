@@ -761,11 +761,17 @@ test("Cloudflare intent needs matching consent and validates one allowed action"
     payload,
     auth,
     url;
-  async function request(transcript: string, provider = "cloudflare") {
+  async function request(
+    transcript: string,
+    provider = "cloudflare",
+    currentPage = "home",
+    availableControls?: string[],
+  ) {
     const body = JSON.stringify({
       transcript,
-      currentPage: "home",
+      currentPage,
       lang: "hi",
+      availableControls,
     });
     const response = await POST(
       new Request("https://example.org/api/intent", {
@@ -816,6 +822,22 @@ test("Cloudflare intent needs matching consent and validates one allowed action"
       null,
     ])
       expect(await request(phrase)).toBe("clarify");
+    output = { action: "control:analyze" };
+    expect(await request(phrase, "cloudflare", "text", ["analyze"])).toBe(
+      "control:analyze",
+    );
+    expect(await request(phrase, "cloudflare", "text", ["sample"])).toBe(
+      "clarify",
+    );
+    expect(await request(phrase, "cloudflare", "home", ["analyze"])).toBe(
+      "clarify",
+    );
+    expect(await request("Analyze photo", "", "text", ["analyze"])).toBe(
+      "control:analyze",
+    );
+    expect(await request(phrase, "cloudflare", "text", ["speech"])).toBe(
+      "clarify",
+    );
     global.fetch = async () => new Response("", { status: 429 });
     expect(await request(phrase)).toBe("clarify");
   } finally {
@@ -871,5 +893,97 @@ test("Online commands require a second turn and allow spoken opt-out", async ({
   await say("disable online commands");
   await say("could you start watching?");
   await say("stop listening");
+  expect(calls).toBe(1);
+});
+
+test("Contextual AI controls act on the visible photo and typed commands work without the mic", async ({
+  page: p,
+}) => {
+  test.skip(
+    process.env.SANJAYA_TEST_CLOUDFLARE !== "true",
+    "Requires Cloudflare fixture",
+  );
+  let calls = 0;
+  const requests: Array<{ transcript: string; availableControls?: string[] }> =
+    [];
+  await p.route("**/api/intent", async (route) => {
+    calls++;
+    const data = route.request().postDataJSON();
+    requests.push(data);
+    let tool = "clarify";
+    if (data.transcript === "use the built-in example image")
+      tool = "control:sample";
+    else if (data.transcript === "process the selected photograph")
+      tool = "control:analyze";
+    else if (data.transcript === "keep this result for later")
+      tool = "control:saveResult";
+    else if (data.transcript === "change this please") tool = "control:flip";
+    else {
+      await route.fulfill({ status: 429, body: "" });
+      return;
+    }
+    await route.fulfill({ json: { tool } });
+  });
+  await open(p);
+  const form = p.locator(".voice-control details");
+  await form.getByText("Type a command", { exact: true }).click();
+  const input = form.getByRole("textbox", { name: "Command" });
+  async function type(text: string) {
+    await input.fill(text);
+    await form.getByRole("button", { name: "Run command" }).click();
+  }
+  await type("Open read text");
+  await expect(p).toHaveURL(/#text$/);
+  await type("enable online commands");
+  await type("allow online commands");
+  await type("use the built-in example image");
+  await expect(p.locator('[data-voice="analyze"]')).toBeEnabled();
+  expect(requests.at(-1)?.availableControls).toContain("sample");
+  expect(requests.at(-1)?.availableControls).not.toContain("saveResult");
+  await type("change this please");
+  await expect(p.locator(".announcement")).toContainText("could not identify");
+  await type("process the selected photograph");
+  await expect(p.locator(".result").first()).toContainText("MANGO", {
+    timeout: 30000,
+  });
+  await type("something unfamiliar xyz");
+  await expect(p.locator(".announcement")).toContainText("could not identify");
+  await type("keep this result for later");
+  await expect(p).toHaveURL(/#activity$/);
+  await expect(p.locator("main")).toContainText("MANGO");
+  await type("Go home");
+  await expect(p).toHaveURL(/#home$/);
+  expect(calls).toBe(5);
+});
+
+test("Ask Sanjaya keeps ordinary questions local and routes explicit command requests", async ({
+  page: p,
+}) => {
+  test.skip(
+    process.env.SANJAYA_TEST_CLOUDFLARE !== "true",
+    "Requires Cloudflare fixture",
+  );
+  let calls = 0;
+  await p.route("**/api/intent", async (route) => {
+    calls++;
+    expect(route.request().postDataJSON().transcript).toBe(
+      "could you start watching?",
+    );
+    await route.fulfill({ json: { tool: "settings" } });
+  });
+  await open(p);
+  await speak(p, "enable online commands");
+  await speak(p, "allow online commands");
+  await speak(p, "open Ask Sanjaya");
+  await expect(p).toHaveURL(/#voice$/);
+  const input = p.getByLabel("Your question");
+  const ask = p.getByRole("button", { name: "Ask", exact: true });
+  await input.fill("could you start watching?");
+  await ask.click();
+  await expect(p).toHaveURL(/#voice$/);
+  expect(calls).toBe(0);
+  await input.fill("Command could you start watching?");
+  await ask.click();
+  await expect(p).toHaveURL(/#settings$/);
   expect(calls).toBe(1);
 });

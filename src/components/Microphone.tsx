@@ -380,8 +380,18 @@ export function MicButton({
 }
 
 export function VoiceControlButton() {
-  const { h, session, listening, toggleSession, localOnly, extended, paused } =
-    useMic();
+  const {
+    h,
+    session,
+    listening,
+    toggleSession,
+    localOnly,
+    extended,
+    paused,
+    command,
+    cancel,
+  } = useMic();
+  const [typed, setTyped] = useState("");
   const description = useId();
   return (
     <section
@@ -432,6 +442,32 @@ export function VoiceControlButton() {
             ? "ब्राउज़र आवाज़ ऑनलाइन भेज सकता है।"
             : "Your browser may process audio online."}
       </small>
+      <details>
+        <summary>{h ? "आदेश लिखें" : "Type a command"}</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const text = typed.trim();
+            if (!text || document.querySelector("dialog[open]")) return;
+            cancel();
+            setTyped("");
+            command(text);
+          }}
+        >
+          <label>
+            {h ? "आदेश" : "Command"}
+            <input
+              value={typed}
+              maxLength={240}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={h ? "होम पर जाओ" : "Go home"}
+            />
+          </label>
+          <button type="submit" disabled={!typed.trim()}>
+            {h ? "आदेश चलाएँ" : "Run command"}
+          </button>
+        </form>
+      </details>
     </section>
   );
 }

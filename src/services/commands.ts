@@ -302,3 +302,54 @@ export function localControl(input: string) {
     variants.some((v) => normalize(v) === phrase),
   )?.[0];
 }
+
+// Only low-impact, screen-specific controls may be selected by a model.
+// Account, privacy, permission, SOS confirmation and destructive controls stay local.
+export const contextualControls = [
+  "sample",
+  "analyze",
+  "anotherPhoto",
+  "saveResult",
+  "firstSentences",
+  "guided",
+  "capture",
+  "endCamera",
+  "flip",
+  "people",
+  "sections",
+  "section",
+  "next",
+  "previous",
+] as const;
+export type ContextualControl = (typeof contextualControls)[number];
+const perPage: Partial<Record<Destination, readonly ContextualControl[]>> = {
+  text: [
+    "sample",
+    "analyze",
+    "anotherPhoto",
+    "saveResult",
+    "firstSentences",
+    "guided",
+    "capture",
+    "endCamera",
+    "sections",
+    "section",
+    "next",
+    "previous",
+  ],
+  scene: [
+    "sample",
+    "analyze",
+    "anotherPhoto",
+    "guided",
+    "capture",
+    "endCamera",
+  ],
+  live: ["endCamera", "flip", "people"],
+};
+export function controlsForPage(page: string): readonly ContextualControl[] {
+  return Object.hasOwn(perPage, page) ? perPage[page as Destination] || [] : [];
+}
+export function contextualTool(control: ContextualControl) {
+  return `control:${control}` as const;
+}

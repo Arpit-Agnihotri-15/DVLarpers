@@ -293,7 +293,11 @@ test("tiny light and dark screenshots and compact receipt stay private", async (
       .setInputFiles({ name: "text.png", mimeType: "image/png", buffer });
     await button(p, "Analyze photo").click();
     await expect(p.locator(".result")).toBeVisible();
-    if (process.env.CI) writeFileSync(test.info().outputPath("generated-" + size + ".png"), buffer);
+    if (process.env.CI)
+      writeFileSync(
+        test.info().outputPath("generated-" + size + ".png"),
+        buffer,
+      );
     expect((await p.locator(".result").innerText()).replace(/\s/g, "")).toEqual(
       lines.join("").replace(/\s/g, ""),
     );
@@ -357,7 +361,7 @@ test("crop gates upload and submits only the selected pixels", async ({
   await open(p);
   await p.locator(".text").click();
   await button(p, "Try sample").click();
-  await p.locator("summary").click();
+  await p.getByText("Crop or rotate before analysis", { exact: true }).click();
   await p.getByRole("slider").fill("2");
   await expect(button(p, "Analyze photo")).toBeDisabled();
   await button(p, "Apply crop").click();
