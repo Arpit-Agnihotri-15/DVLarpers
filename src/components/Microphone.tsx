@@ -95,13 +95,13 @@ export function useMicrophone(
     active.current = false;
     setSession(false);
     cancel();
-  }, [cancel]);
+    cancelPending();
+  }, [cancel, cancelPending]);
   const endMessage = () =>
     h ? "आवाज़ से नियंत्रण बंद है।" : "Voice control stopped.";
   function stopSession() {
     const wasActive = active.current;
     endSession();
-    cancelPending();
     if (wasActive) report(endMessage());
   }
   useEffect(() => {

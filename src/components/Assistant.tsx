@@ -101,6 +101,11 @@ export default function Assistant({
   intentAvailable: "cloudflare" | "anthropic" | null;
 }) {
   const consentUntil = useRef(0);
+  const proposed = useRef<{
+    tool: string;
+    screen: Screen;
+    until: number;
+  } | null>(null);
   const intent = useRef<AbortController | null>(null);
   const abortRequest = useCallback(() => {
     intent.current?.abort();
@@ -108,6 +113,7 @@ export default function Assistant({
   }, []);
   const cancelIntent = useCallback(() => {
     consentUntil.current = 0;
+    proposed.current = null;
     abortRequest();
   }, [abortRequest]);
   const [detailed, detail] = useState(false);
@@ -856,10 +862,65 @@ export default function Assistant({
     target.click();
     return true;
   }
+  function cloudLabel(tool: string): string | undefined {
+    if (tool.startsWith("control:")) {
+      const control = controlsForPage(screen).find(
+        (c) => contextualTool(c) === tool,
+      );
+      return control ? findControl(control)?.innerText.trim() : undefined;
+    }
+    if (!isCommand(tool) || tool === "clarify") return;
+    if (destinations.includes(tool as Destination))
+      return pages[tool as Destination][h ? 1 : 0];
+    const names: Record<Exclude<Command, Destination>, string> = {
+      startLive: t("start live camera", "लाइव कैमरा शुरू करें"),
+      stopLive: t("stop camera", "कैमरा बंद करें"),
+      describe: t("capture a scene", "आसपास की फ़ोटो लें"),
+      readText: t("capture text with camera", "कैमरे से पाठ पढ़ें"),
+      sos: t("open SOS demo", "एसओएस डेमो खोलें"),
+      back: t("go back", "वापस जाएँ"),
+      stop: t("stop speech", "आवाज़ बंद करें"),
+      cancel: t("cancel analysis", "जाँच रद्द करें"),
+      repeat: t("repeat", "दोहराएँ"),
+      slower: t("speak slower", "धीरे बोलें"),
+      faster: t("speak faster", "तेज़ बोलें"),
+      hindi: t("switch to Hindi", "हिंदी चुनें"),
+      english: t("switch to English", "अंग्रेज़ी चुनें"),
+      help: t("open help", "सहायता खोलें"),
+      clarify: "",
+    };
+    return names[tool as Exclude<Command, Destination>];
+  }
   async function handleSpeech(input: string) {
     if (document.querySelector("dialog[open]")) return;
     abortRequest();
     const words = normalize(input);
+    const suggestion = proposed.current;
+    proposed.current = null;
+    if (/^(confirm command|आदेश चलाओ|आदेश की पुष्टि करो)$/.test(words)) {
+      if (
+        !suggestion ||
+        suggestion.screen !== screen ||
+        suggestion.until < Date.now() ||
+        !useAI ||
+        localOnly ||
+        !cloudLabel(suggestion.tool)
+      )
+        return report(
+          t(
+            "No AI command waiting for confirmation.",
+            "पुष्टि के लिए कोई AI आदेश नहीं है।",
+          ),
+        );
+      if (isCommand(suggestion.tool)) return run(suggestion.tool);
+      const control = controlsForPage(screen).find(
+        (c) => contextualTool(c) === suggestion.tool,
+      );
+      if (!control || !activateControl(control)) clarify();
+      return;
+    }
+    if (suggestion && /^(cancel|रद्द करें|रद्द करो)$/.test(words))
+      return report(t("AI command canceled.", "AI आदेश रद्द हुआ।"));
     const consentPending = Date.now() < consentUntil.current;
     consentUntil.current = 0;
     if (
@@ -907,6 +968,7 @@ export default function Assistant({
       );
     const local = recognizeCommand(input, pages);
     if (local) return run(local);
+    if (control) return clarify();
     if (
       localOnly ||
       !intentAvailable ||
@@ -935,13 +997,20 @@ export default function Assistant({
       });
       const tool = response.ok && (await response.json()).tool;
       if (!job.signal.aborted && !document.querySelector("dialog[open]")) {
-        if (isCommand(tool)) run(tool);
-        else {
-          const control = availableControls.find(
-            (c) => contextualTool(c) === tool,
-          );
-          if (!control || !activateControl(control)) clarify();
-        }
+        const label =
+          typeof tool === "string" &&
+          (isCommand(tool) ||
+            availableControls.some((c) => contextualTool(c) === tool))
+            ? cloudLabel(tool)
+            : undefined;
+        if (!label) return clarify();
+        proposed.current = { tool, screen, until: Date.now() + 45000 };
+        report(
+          t(
+            `AI suggests: ${label}. Say confirm command or cancel.`,
+            `AI का सुझाव: ${label}। आदेश चलाओ या रद्द करें बोलें।`,
+          ),
+        );
       }
     } catch {
       if (!job.signal.aborted) clarify();
@@ -1285,6 +1354,7 @@ export default function Assistant({
               {...{ h, result, say, stop }}
               run={run}
               runVoiceCommand={handleSpeech}
+              clearCommand={cancelIntent}
             />
           </section>
         ) : screen !== "scene" && screen !== "text" ? (

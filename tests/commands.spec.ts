@@ -888,6 +888,11 @@ test("Online commands require a second turn and allow spoken opt-out", async ({
   await say("go home");
   expect(calls).toBe(0);
   await say("could you start watching?");
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Settings",
+  );
+  await expect(p).not.toHaveURL(/#settings$/);
+  await say("confirm command");
   await expect(p).toHaveURL(/#settings$/);
   expect(consent).toBe("cloudflare");
   await say("disable online commands");
@@ -911,7 +916,7 @@ test("Contextual AI controls act on the visible photo and typed commands work wi
     const data = route.request().postDataJSON();
     requests.push(data);
     let tool = "clarify";
-    if (data.transcript === "use the built-in example image")
+    if (data.transcript === "load the demonstration asset")
       tool = "control:sample";
     else if (data.transcript === "process the selected photograph")
       tool = "control:analyze";
@@ -936,24 +941,53 @@ test("Contextual AI controls act on the visible photo and typed commands work wi
   await expect(p).toHaveURL(/#text$/);
   await type("enable online commands");
   await type("allow online commands");
+  // Regression for the production model erroneously opening Live detection.
   await type("use the built-in example image");
+  await expect(p.locator('[data-voice="analyze"]')).toBeEnabled();
+  expect(calls).toBe(0);
+  await type("Go home");
+  await type("Open read text");
+  await type("load the demonstration asset");
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Try sample",
+  );
+  await expect(p.locator('[data-voice="analyze"]')).toBeDisabled();
+  await type("confirm command");
   await expect(p.locator('[data-voice="analyze"]')).toBeEnabled();
   expect(requests.at(-1)?.availableControls).toContain("sample");
   expect(requests.at(-1)?.availableControls).not.toContain("saveResult");
   await type("change this please");
   await expect(p.locator(".announcement")).toContainText("could not identify");
   await type("process the selected photograph");
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Analyze photo",
+  );
+  await type("cancel");
+  await expect(p.locator(".announcement")).toContainText("AI command canceled");
+  await type("confirm command");
+  await expect(p.locator(".announcement")).toContainText(
+    "No AI command waiting",
+  );
+  await type("process the selected photograph");
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Analyze photo",
+  );
+  await type("confirm command");
   await expect(p.locator(".result").first()).toContainText("MANGO", {
     timeout: 30000,
   });
   await type("something unfamiliar xyz");
   await expect(p.locator(".announcement")).toContainText("could not identify");
   await type("keep this result for later");
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Save text",
+  );
+  await type("confirm command");
   await expect(p).toHaveURL(/#activity$/);
   await expect(p.locator("main")).toContainText("MANGO");
   await type("Go home");
   await expect(p).toHaveURL(/#home$/);
-  expect(calls).toBe(5);
+  expect(calls).toBe(6);
 });
 
 test("Ask Sanjaya keeps ordinary questions local and routes explicit command requests", async ({
@@ -983,6 +1017,11 @@ test("Ask Sanjaya keeps ordinary questions local and routes explicit command req
   await expect(p).toHaveURL(/#voice$/);
   expect(calls).toBe(0);
   await input.fill("Command could you start watching?");
+  await ask.click();
+  await expect(p.locator(".announcement")).toContainText(
+    "AI suggests: Settings",
+  );
+  await input.fill("confirm command");
   await ask.click();
   await expect(p).toHaveURL(/#settings$/);
   expect(calls).toBe(1);

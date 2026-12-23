@@ -14,6 +14,7 @@ export default function Voice({
   stop,
   run,
   runVoiceCommand,
+  clearCommand,
 }: {
   h: boolean;
   compare: Result | null;
@@ -22,6 +23,7 @@ export default function Voice({
   stop: () => void;
   run: (command: Command) => void;
   runVoiceCommand: (transcript: string) => void;
+  clearCommand: () => void;
 }) {
   const t = (a: string, b: string) => (h ? b : a);
   const [question, ask] = useState(""),
@@ -81,6 +83,13 @@ export default function Voice({
     stop();
     const explicit = q.match(/^(?:command|आदेश)[\s:]+(.+)$/i);
     if (explicit) return runVoiceCommand(explicit[1]);
+    if (
+      /^(confirm command|cancel|आदेश चलाओ|आदेश की पुष्टि करो|रद्द करें|रद्द करो)$/i.test(
+        q,
+      )
+    )
+      return runVoiceCommand(q);
+    clearCommand();
     const command = recognizeCommand(q, pages);
     if (command === "repeat") {
       if (history.length) return say(history.at(-1)!.text, h);
